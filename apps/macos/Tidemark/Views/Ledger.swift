@@ -29,6 +29,8 @@ struct Ledger: View {
         }
         .frame(width: Theme.ledgerWidth)
         .background(Theme.paper)
+        .onChange(of: model.focus?.id) { selection = nil }
+        .onChange(of: model.ledgerTab) { model.highlightedCategory = nil }
     }
 
     // MARK: Header
@@ -46,7 +48,7 @@ struct Ledger: View {
                     + Text(" used of \(Bytes.text(model.capacityTotal))").font(Theme.sans(12)).foregroundColor(Theme.ink2))
                 CapacityBar().padding(.top, 14)
             } else {
-                eyebrow(model.atRoot ? "Folder" : (model.focusChain.dropLast().last.map { model.path($0.id) } ?? ""), "\(f.childCount.formatted()) items")
+                eyebrow(model.atRoot ? "Folder" : (model.focusChain.dropLast().last.map { "In \($0.name)" } ?? ""), "\(f.childCount.formatted()) items")
                 big(f.bytes, suffix: nil)
                 Text(f.name).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
             }
@@ -105,6 +107,10 @@ struct Ledger: View {
                 ForEach(DiskCategory.allCases.sorted { total($0) > total($1) }) { c in
                     LedgerRow(name: c.name, bytes: total(c), share: Double(total(c)) / Double(Swift.max(1, max)), color: c.color(dark: scheme == .dark), free: false)
                         .accessibilityLabel("\(c.name), \(Bytes.text(total(c)))")
+                        .onHover { inside in
+                            if inside { model.highlightedCategory = c }
+                            else if model.highlightedCategory == c { model.highlightedCategory = nil }
+                        }
                 }
             }
             .listStyle(.plain).scrollContentBackground(.hidden)

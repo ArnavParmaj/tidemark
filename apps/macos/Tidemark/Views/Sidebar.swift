@@ -16,10 +16,10 @@ struct Sidebar: View {
                 .padding(.horizontal, 10).padding(.bottom, 8)
 
             LocationRow(icon: "internaldrive", title: "Macintosh HD",
-                        subtitle: "\(Bytes.number(model.capacityFree)) GB free of \(Bytes.number(model.capacityTotal))",
+                        subtitle: "\(Bytes.text(model.capacityFree)) free of \(Bytes.text(model.capacityTotal))",
                         meter: Double(model.capacityUsed) / Double(max(1, model.capacityTotal)),
                         selected: model.isWholeDisk) {
-                model.startScan(.disk)
+                model.open(.disk)
             }
             if case .folder(let url) = model.target {
                 LocationRow(icon: "folder", title: url.lastPathComponent, subtitle: url.deletingLastPathComponent().path(percentEncoded: false),

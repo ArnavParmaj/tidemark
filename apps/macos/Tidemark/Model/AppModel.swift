@@ -84,6 +84,15 @@ final class AppModel {
 
     // MARK: Scanning
 
+    /// Shows a location. Scans it only if it isn't the one already on screen.
+    func open(_ target: Target) {
+        if target == self.target, phase == .done {
+            if focusChain.count > 1 { zoomOut(to: 0) }
+            return
+        }
+        startScan(target)
+    }
+
     func startScan(_ target: Target) {
         guard phase != .scanning else { return }
         self.target = target
@@ -119,7 +128,7 @@ final class AppModel {
             stats.dirs = s.dirs
             phase = .done
             lastScan = Date()
-            if let root = scanner.node(id: 0) { focusChain = [root] }
+            if let root = node(0) { focusChain = [root] }
             categoryTotals = scanner.categoryTotals()
             reload(.live)
             Feedback.scanFinished()
@@ -131,19 +140,19 @@ final class AppModel {
 
     private func reloadLive() {
         guard phase == .scanning else { return }
-        if let root = scanner.node(id: 0) { focusChain = [root] }
+        if let root = node(0) { focusChain = [root] }
         reload(.live)
     }
 
     // MARK: Navigation
 
     func zoom(into id: UInt32) {
-        guard phase != .scanning, let n = scanner.node(id: id), n.isDir, n.childCount > 0,
+        guard phase != .scanning, let n = node(id), n.isDir, n.childCount > 0,
               let current = focus, n.id != current.id else { return }
         // A deeper ring can be clicked directly: add every folder between the current root and it.
         var path = [n]
         var cur = n
-        while cur.parent != current.id, cur.id != 0, let p = scanner.node(id: cur.parent) {
+        while cur.parent != current.id, cur.id != 0, let p = node(cur.parent) {
             path.insert(p, at: 0)
             cur = p
         }
@@ -177,7 +186,17 @@ final class AppModel {
         if phase != .scanning { children = scanner.children(id: focus.id, limit: 300) }
     }
 
-    func node(_ id: UInt32) -> NodeInfo? { scanner.node(id: id) }
+    func node(_ id: UInt32) -> NodeInfo? { named(scanner.node(id: id)) }
+
+    /// The scan root shows as "Macintosh HD" (or the folder's name), never as "/".
+    private func named(_ n: NodeInfo?) -> NodeInfo? {
+        guard var n, n.id == 0 else { return n }
+        n.name = isWholeDisk ? "Macintosh HD" : (n.name as NSString).lastPathComponent
+        return n
+    }
+
+    /// Which category the ledger's Categories tab is pointing at; the ring highlights it.
+    var highlightedCategory: DiskCategory?
     func path(_ id: UInt32) -> String { scanner.path(id: id) }
 
     // MARK: Actions (nothing is deleted in M2)

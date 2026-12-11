@@ -9,6 +9,7 @@ struct RingChart: View {
     @State private var hovered: Segment?
     @State private var hoverPoint: CGPoint = .zero
     @State private var paths: [(Path, Segment)] = []
+    @State private var lensHidden = false
 
     var body: some View {
         GeometryReader { geo in
@@ -27,6 +28,7 @@ struct RingChart: View {
             .onContinuousHover { phase in
                 switch phase {
                 case .active(let p):
+                    if p != hoverPoint { lensHidden = false }
                     hoverPoint = p
                     let hit = hitTest(p)
                     if hit?.key != hovered?.key { hovered = hit; state.setLift(hit?.kind == .node ? hit?.key : nil) }
@@ -36,13 +38,14 @@ struct RingChart: View {
                 }
             }
             .onTapGesture { p in tap(at: p, size: geo.size) }
-            .contextMenu { if let h = hovered, h.kind == .node { NodeActions(id: h.id) } }
+            .contextMenu { if let h = hovered, h.kind == .node { NodeActions(id: h.id).onAppear { lensHidden = true } } }
             .onAppear { aspectChanged(geo.size) }
             .onChange(of: geo.size) { _, s in aspectChanged(s) }
         }
         .onAppear { sync() }
         .onChange(of: model.layoutVersion) { sync() }
         .onChange(of: model.chartTreemap) { _, t in state.setMode(t) }
+        .onChange(of: model.highlightedCategory) { state.animating = true }
         .onChange(of: reduceMotion, initial: true) { _, r in state.reduceMotion = r }
         .accessibilityHidden(true) // the ledger is the accessible list of the same items
     }
@@ -54,7 +57,7 @@ struct RingChart: View {
 
     private func aspectChanged(_ size: CGSize) {
         guard size.height > 0 else { return }
-        let a = (size.width - 44) / max(1, size.height - 44)
+        let a = (size.width - 44) / max(1, size.height - 68)
         if abs(a - model.chartAspect) > 0.05 {
             model.chartAspect = a
             if model.focus != nil, model.phase != .scanning { model.reload(.none) }
@@ -82,8 +85,8 @@ struct RingChart: View {
         let lv = state.lift[d.seg.key]?.value ?? 0
         let ri = r0 + rel * ring + 1
         let ro = r0 + (rel + 1) * ring - 1 + lv * 6
-        let m = 22.0
-        let sx = (size.width - 2 * m) / state.rw.value, sy = (size.height - 2 * m) / state.rh.value
+        let m = 22.0, mb = 46.0
+        let sx = (size.width - 2 * m) / state.rw.value, sy = (size.height - m - mb) / state.rh.value
         var tx = m + (d.rx - state.rx.value) * sx, ty = m + (d.ry - state.ry.value) * sy
         var tw = d.rw * sx, th = d.rh * sy
         let g = min(1.2, tw * 0.1, th * 0.1)
@@ -123,7 +126,12 @@ struct RingChart: View {
         var out: [(Path, Segment)] = []
         var labels: [(Segment, Geo)] = []
         let hoverSpan = hovered.map { ($0.depth, $0.x0, $0.x1) }
-        let order = state.segments.indices.sorted { (state.lift[state.segments[$0].seg.key]?.value ?? 0) < (state.lift[state.segments[$1].seg.key]?.value ?? 0) }
+        // Lifted (hovered) segments draw last. In the treemap a parent must still sit under its children.
+        let lift = { (i: Int) -> Double in
+            let s = state.segments[i].seg
+            return (t >= 0.5 ? Double(s.depth) * 10 : 0) + (state.lift[s.key]?.value ?? 0)
+        }
+        let order = state.segments.indices.sorted { lift($0) < lift($1) }
         for i in order {
             let d = state.segments[i]
             let rel = Double(d.seg.depth) - vd
@@ -134,6 +142,7 @@ struct RingChart: View {
             let path = outline(g, t)
             var alpha = d.alpha
             if let (hd, h0, h1) = hoverSpan, !related(d.seg, hd, h0, h1) { alpha *= dark ? 0.35 : 0.4 }
+            if let hc = model.highlightedCategory, d.seg.kind == .node || d.seg.kind == .smaller, d.seg.category != hc { alpha *= dark ? 0.22 : 0.28 }
             var c = ctx
             c.opacity = alpha
             switch d.seg.kind {
@@ -145,7 +154,9 @@ struct RingChart: View {
             default:
                 let base = d.seg.category.color(dark: dark)
                 let ringRel = max(0, g.rel)
-                let l = t < 0.5 ? ringRel * (dark ? 0.07 : 0.1) : ringRel * 0.05 - (dark ? 0.1 : 0)
+                // Neighbours in the same category get slightly different tones, so they stay distinct.
+                let vary = (Double(d.seg.id % 5) - 2) * 0.035
+                let l = (t < 0.5 ? ringRel * (dark ? 0.07 : 0.1) : ringRel * 0.05 - (dark ? 0.1 : 0)) + vary
                 let shading: GraphicsContext.Shading = t < 0.5
                     ? .radialGradient(
                         Gradient(stops: [
@@ -238,7 +249,12 @@ struct RingChart: View {
     private func drawLabel(_ ctx: inout GraphicsContext, _ s: Segment, _ g: Geo, alpha: Double, dark: Bool) {
         var c = ctx
         c.opacity = alpha
-        let name = model.node(s.id)?.name ?? ""
+        let name = switch s.kind {
+        case .free: "Free space"
+        case .hidden: "macOS & hidden"
+        case .smaller: "Smaller items"
+        default: model.node(s.id)?.name ?? ""
+        }
         let title = c.resolve(Text(name).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.ink))
         let sub = c.resolve(Text(Bytes.text(s.bytes)).font(Theme.mono(11)).foregroundStyle(Theme.ink2))
         let w = min(g.tw - 14, max(title.measure(in: CGSize(width: 400, height: 20)).width, 44) + 18)
@@ -307,7 +323,7 @@ struct RingChart: View {
     }
 
     @ViewBuilder private func lens(in size: CGSize) -> some View {
-        if let h = hovered, model.phase != .scanning {
+        if let h = hovered, model.phase != .scanning, !lensHidden {
             LensCard(segment: h)
                 .fixedSize()
                 .offset(x: hoverPoint.x + 250 > size.width ? hoverPoint.x - 250 : hoverPoint.x + 18,

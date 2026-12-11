@@ -24,7 +24,8 @@ struct TidemarkApp: App {
                 Button("Scan This Mac") { model.startScan(.disk) }.keyboardShortcut("r")
                 Button("Scan a Folder…") { model.pickFolder() }.keyboardShortcut("o")
             }
-            CommandMenu("View") {
+            CommandGroup(after: .sidebar) {
+                Divider()
                 Button("Sunburst") { model.chartTreemap = false }.keyboardShortcut("1")
                 Button("Treemap") { model.chartTreemap = true }.keyboardShortcut("2")
                 Button("Zoom Out") { model.zoomOut() }.keyboardShortcut(.upArrow, modifiers: .command)

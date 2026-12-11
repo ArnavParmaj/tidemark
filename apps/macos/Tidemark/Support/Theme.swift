@@ -42,7 +42,7 @@ enum DiskCategory: Int, CaseIterable, Identifiable {
     /// Checked for deuteranopia, protanopia and tritanopia (closest pair ΔE ≥ 12.9).
     func color(dark: Bool) -> Color {
         let light: [UInt32] = [0x2A65AD, 0x0F8A7A, 0xD9623A, 0xE8A317, 0xD8CC52, 0x62B2E6, 0xA7ADB4, 0x6E5A4A]
-        let night: [UInt32] = [0x5B8FE0, 0x2BB39F, 0xF07C50, 0xF2B33A, 0xE8DF7A, 0x8CCAF2, 0xC3C8CE, 0x9C8572]
+        let night: [UInt32] = [0x5B8FE0, 0x2BB39F, 0xF07C50, 0xF2B33A, 0xE8DF7A, 0x8CCAF2, 0xB8BDC3, 0x9C8572]
         return Color(nsColor: NSColor(hex: (dark ? night : light)[rawValue]))
     }
 

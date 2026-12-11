@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("onboarded") private var onboarded = false
+    @State private var escMonitor: Any?
 
     var body: some View {
         @Bindable var model = model
@@ -49,10 +50,19 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.4), value: onboarded)
-        .onKeyPress(.escape) {
-            guard model.focusChain.count > 1 else { return .ignored }
+        .tint(Theme.accent)
+        .onAppear(perform: watchEscape)
+    }
+
+    /// Esc zooms out from anywhere in the window. `onKeyPress` only fires when the view has focus.
+    private func watchEscape() {
+        guard escMonitor == nil else { return }
+        escMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] e in
+            guard e.keyCode == 53, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                  e.window?.attachedSheet == nil, NSApp.keyWindow?.isSheet != true,
+                  model.focusChain.count > 1 else { return e }
             model.zoomOut()
-            return .handled
+            return nil
         }
     }
 }
