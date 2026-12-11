@@ -121,7 +121,7 @@ struct Ledger: View {
                         .accessibilityLabel("\(n.name), \(Bytes.text(n.bytes)), \(DiskCategory(n.category).name)\(n.isDir ? ", folder" : "")")
                         .accessibilityAction(named: "Open") { model.zoom(into: n.id) }
                 }
-                if model.atRoot && model.isWholeDisk {
+                if model.atRoot && model.isWholeDisk && model.focus != nil {
                     if model.hiddenBytes > 0 {
                         LedgerRow(name: "macOS & hidden", bytes: model.hiddenBytes, share: 0, color: DiskCategory.system.color(dark: scheme == .dark).opacity(0.55), free: false)
                     }
