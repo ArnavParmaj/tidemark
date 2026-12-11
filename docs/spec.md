@@ -148,7 +148,7 @@ Paths below are starting points written from Apple and tool documentation; each 
 | DeviceSupport | `~/Library/Developer/Xcode/{iOS,watchOS,tvOS,visionOS} DeviceSupport/*` | Trash (re-copied when a device connects) |
 | Archives | `~/Library/Developer/Xcode/Archives/*` | Trash, **tier 3** (needed to symbolicate crashes of shipped builds) |
 | Unavailable simulators | via `xcrun simctl list` | `xcrun simctl delete unavailable` |
-| Simulator runtimes | via `xcrun simctl runtime list` | `xcrun simctl runtime delete <id>` |
+| Simulator runtimes | separate APFS volumes, invisible to a Data-volume scan; listed via `xcrun simctl runtime list`, sized via `diskutil apfs list` (**Decided: MVP**, after spike 1 found 53 GB) | `xcrun simctl runtime delete <id>` |
 | Previews and caches | `~/Library/Developer/Xcode/UserData/Previews`, `~/Library/Caches/com.apple.dt.Xcode` | Trash |
 | **Skip** | `~/Library/Developer/CoreDevice/DeviceFS`, `/Library/Developer/CoreSimulator/Volumes/*` | never scanned (virtual or sealed mounts) |
 
@@ -194,7 +194,7 @@ Snapshots (`tmutil listlocalsnapshots /`), purgeable estimate, "System Data" exp
 ## 6. Success metrics (no telemetry; measured in usability tests and issues)
 - A first-time user frees space in under 5 minutes without help.
 - Zero reports of data loss attributed to a rule.
-- Scan of a 500 GB SSD with 2 million files in under 30 seconds on Apple silicon (target, to be measured in Phase 3).
+- **Decided:** a warm rescan of a 500 GB SSD with 2 million files takes under 30 seconds (measured 9.5 s on M4 in spike 1). The first, cold scan may take longer (72 s measured) and must stream results live while it runs.
 - Sizes match `du -x -k` within 1% on test folders (after accounting for clones and hard links).
 
 ## 7. Decisions log

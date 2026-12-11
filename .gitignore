@@ -1,9 +1,16 @@
 .DS_Store
-/target/
-/core/target/
+target/
 *.xcuserstate
 xcuserdata/
 DerivedData/
 /build/
 *.dmg
 /apps/macos/Generated/
+# spike build outputs
+spikes/ffi/gen/
+spikes/ffi/swift/spike
+spikes/render/render
+spikes/render/RenderSpike.app/
+spikes/fda/FDAProbe.app/
+spikes/fda/fdaprobe
+spikes/sparkle/sparklespike
