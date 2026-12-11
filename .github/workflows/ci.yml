@@ -48,6 +48,9 @@ jobs:
           workspaces: core
       - name: Install XcodeGen
         run: brew install xcodegen
+      # xcodebuild checks the XCFramework exists before the pre-build script can make it.
+      - name: Build Rust engine XCFramework
+        run: scripts/build-xcframework.sh
       - name: Generate project
         working-directory: apps/macos
         run: xcodegen generate
