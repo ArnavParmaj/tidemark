@@ -10,3 +10,4 @@ DerivedData/
 spikes/ffi/gen/
 spikes/ffi/swift/spike
 spikes/render/render
+spikes/render/RenderSpike.app/
