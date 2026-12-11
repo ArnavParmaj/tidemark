@@ -121,7 +121,7 @@ struct Ledger: View {
                 ForEach(kids, id: \.id) { n in
                     LedgerRow(name: n.name, bytes: n.bytes, share: Double(n.bytes) / Double(Swift.max(1, max)),
                               color: DiskCategory(n.category).color(dark: scheme == .dark), free: false,
-                              note: n.isDir ? nil : "file", locked: n.flags & 4 != 0)
+                              note: n.isDir ? nil : "file", locked: n.flags & 4 != 0, selected: selection == n.id)
                         .tag(n.id)
                         .contextMenu { NodeActions(id: n.id) }
                         .accessibilityLabel("\(n.name), \(Bytes.text(n.bytes)), \(DiskCategory(n.category).name)\(n.isDir ? ", folder" : "")")
@@ -161,8 +161,13 @@ struct LedgerRow: View {
     let free: Bool
     var note: String? = nil
     var locked = false
+    /// Selected rows sit on the accent fill, so their text turns white.
+    var selected = false
 
     var body: some View {
+        let ink: Color = selected ? .white : Theme.ink
+        let ink2: Color = selected ? .white.opacity(0.85) : Theme.ink2
+        let ink3: Color = selected ? .white.opacity(0.7) : Theme.ink3
         VStack(spacing: 5) {
             HStack(spacing: 11) {
                 Group {
@@ -170,17 +175,17 @@ struct LedgerRow: View {
                     else { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 8, height: 8) }
                 }
                 HStack(spacing: 6) {
-                    Text(name).font(Theme.sans(13)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                    if let note { Text(note).font(Theme.sans(11)).foregroundStyle(Theme.ink3) }
-                    if locked { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(Theme.ink3).help("Needs Full Disk Access") }
+                    Text(name).font(Theme.sans(13)).foregroundStyle(ink).lineLimit(1).truncationMode(.middle)
+                    if let note { Text(note).font(Theme.sans(11)).foregroundStyle(ink3) }
+                    if locked { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(ink3).help("Needs Full Disk Access") }
                 }
                 Spacer(minLength: 8)
-                Text(Bytes.text(bytes)).font(Theme.mono(12)).foregroundStyle(Theme.ink2)
+                Text(Bytes.text(bytes)).font(Theme.mono(12)).foregroundStyle(ink2)
             }
             if share > 0 {
                 GeometryReader { g in
-                    Capsule().fill(Theme.line2)
-                        .overlay(alignment: .leading) { Capsule().fill(color).frame(width: g.size.width * share) }
+                    Capsule().fill(selected ? .white.opacity(0.25) : Theme.line2)
+                        .overlay(alignment: .leading) { Capsule().fill(selected ? .white : color).frame(width: g.size.width * share) }
                 }
                 .frame(height: 2).padding(.leading, 19)
             }

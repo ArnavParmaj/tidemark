@@ -10,15 +10,18 @@ struct RingChart: View {
     @State private var hoverPoint: CGPoint = .zero
     @State private var paths: [(Path, Segment)] = []
     @State private var lensHidden = false
+    @State private var rightClickMonitor: Any?
 
     var body: some View {
+        // Read here so a change re-renders the Canvas even when no animation is running.
+        let highlight = model.highlightedCategory
         GeometryReader { geo in
             TimelineView(.animation(paused: !state.animating)) { timeline in
                 Canvas(rendersAsynchronously: false) { ctx, size in
                     if state.tick(timeline.date) == false {
                         DispatchQueue.main.async { if state.animating { state.animating = false } }
                     }
-                    let drawn = draw(&ctx, size: size)
+                    let drawn = draw(&ctx, size: size, highlight: highlight)
                     DispatchQueue.main.async { paths = drawn }
                 }
             }
@@ -38,14 +41,24 @@ struct RingChart: View {
                 }
             }
             .onTapGesture { p in tap(at: p, size: geo.size) }
-            .contextMenu { if let h = hovered, h.kind == .node { NodeActions(id: h.id).onAppear { lensHidden = true } } }
+            .contextMenu { if let h = hovered, h.kind == .node { NodeActions(id: h.id) } }
             .onAppear { aspectChanged(geo.size) }
             .onChange(of: geo.size) { _, s in aspectChanged(s) }
         }
         .onAppear { sync() }
         .onChange(of: model.layoutVersion) { sync() }
         .onChange(of: model.chartTreemap) { _, t in state.setMode(t) }
-        .onChange(of: model.highlightedCategory) { state.animating = true }
+        .onAppear {
+            // The context menu is an AppKit menu, so hide the hover card on the click that opens it.
+            guard rightClickMonitor == nil else { return }
+            rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown]) { e in
+                lensHidden = true
+                return e
+            }
+        }
+        .onDisappear {
+            if let m = rightClickMonitor { NSEvent.removeMonitor(m); rightClickMonitor = nil }
+        }
         .onChange(of: reduceMotion, initial: true) { _, r in state.reduceMotion = r }
         .accessibilityHidden(true) // the ledger is the accessible list of the same items
     }
@@ -113,7 +126,7 @@ struct RingChart: View {
 
     // MARK: Drawing
 
-    private func draw(_ ctx: inout GraphicsContext, size: CGSize) -> [(Path, Segment)] {
+    private func draw(_ ctx: inout GraphicsContext, size: CGSize, highlight: DiskCategory?) -> [(Path, Segment)] {
         guard size.width > 60, size.height > 60 else { return [] }
         let dark = scheme == .dark
         let t = state.mode.value
@@ -142,7 +155,7 @@ struct RingChart: View {
             let path = outline(g, t)
             var alpha = d.alpha
             if let (hd, h0, h1) = hoverSpan, !related(d.seg, hd, h0, h1) { alpha *= dark ? 0.35 : 0.4 }
-            if let hc = model.highlightedCategory, d.seg.kind == .node || d.seg.kind == .smaller, d.seg.category != hc { alpha *= dark ? 0.22 : 0.28 }
+            if let hc = highlight, d.seg.kind == .node || d.seg.kind == .smaller, d.seg.category != hc { alpha *= dark ? 0.22 : 0.28 }
             var c = ctx
             c.opacity = alpha
             switch d.seg.kind {
