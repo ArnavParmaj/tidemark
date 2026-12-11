@@ -4,14 +4,16 @@ The order is fixed; there are no dates (**Decided**). Each milestone ends with s
 
 ## M0: Spikes (prove the risky parts)
 From [architecture.md §14](architecture.md):
-- [ ] `getattrlistbulk` walker vs `du -x`: speed, the private size cost, dataless iCloud files not downloading
-- [ ] UniFFI async/callback streaming into a SwiftUI test app
-- [ ] SwiftUI Canvas vs Metal with 5,000 animated shapes
-- [ ] Sparkle 2 update over an ad-hoc signed app (macOS 14 → 27)
-- [ ] Full Disk Access probe reliability on macOS 14, 15, 26, 27
-- [ ] First launch of a downloaded ad-hoc signed app (DMG and tap) on macOS 14 and 27: "Open Anyway" or "is damaged"?
+- [x] `getattrlistbulk` walker vs `du -x`: speed, the private size cost, dataless iCloud files not downloading
+- [x] UniFFI async/callback streaming into a SwiftUI test app
+- [x] SwiftUI Canvas vs Metal with 5,000 animated shapes
+- [x] Sparkle 2 update over an ad-hoc signed app (macOS 14 → 27)
+- [x] Full Disk Access probe reliability on macOS 14, 15, 26, 27
+- [x] First launch of a downloaded ad-hoc signed app (DMG and tap) on macOS 14 and 27: "Open Anyway" or "is damaged"?
 
 Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture where a spike fails.
+
+**Done.** Outcomes: scanner 6.6× faster than `du` and within 0.01%; packed buffers across UniFFI; Canvas is enough; Sparkle works; signing switched to a self-signed certificate so Full Disk Access survives updates. Not covered: macOS 14/15/26 (no test machines), the Homebrew tap, a self-signed → self-signed Sparkle update.
 
 ## M1: Engine skeleton and scanner
 - [ ] Rust workspace (`core/engine`, `core/ffi`, `core/cli`), CI on every PR
@@ -42,7 +44,8 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [ ] Duplicates: size → partial hash → full hash; skip iCloud-only files; exclude hard links and clones
 
 ## MVP release 0.1
-- [ ] Release workflow: arm64 build, ad-hoc signing, DMG, checksums, Sparkle appcast, GitHub Release
+- [ ] Release workflow: arm64 build, self-signed certificate signing, DMG with Applications symlink, checksums, Sparkle appcast, GitHub Release
+- [ ] End-to-end Sparkle update between two self-signed builds; App Translocation detection
 - [ ] Homebrew tap `homebrew-tidemark`
 - [ ] README install guide with screenshots; first-run guide inside the app
 - [ ] Usability test with 3 beginners and 3 developers (spec §6 success criteria)

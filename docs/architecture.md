@@ -15,7 +15,7 @@ Legend: **Decided** = answered by the project owner. **OPEN — awaiting user de
 | Visualizations | **Custom-drawn**, animated treemap and sunburst |
 | Rule format | **TOML**, validated against a schema in CI |
 | Privileged helper | **None** in the MVP |
-| Signing | Unsigned (ad-hoc signature only; no Apple Developer Program) |
+| Signing | **Stable self-signed code-signing certificate** (no Apple Developer Program). Changed from ad-hoc after spike 4: ad-hoc builds lose Full Disk Access on every update. |
 | Distribution | **DMG on GitHub Releases** + **our own Homebrew tap** |
 | Updates | **Sparkle 2** with our own EdDSA key |
 | Telemetry | None |
@@ -146,7 +146,7 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 ## 8. Visualization (SwiftUI)
 
 - **Layout in Rust** (`layout` module): squarified treemap and sunburst partition geometry for the current zoom root. Small items are merged into "smaller items". About 2,000–5,000 shapes are returned per frame target. Shared with Windows later.
-- **Rendering in SwiftUI `Canvas`**, with Metal through `drawingGroup()` or a `MTKView` if profiling shows it is needed. **[spike]**: compare Canvas and Metal with 5,000 animated rectangles at 120 Hz.
+- **Rendering in SwiftUI `Canvas`** (verified in [spike 3](spikes/03-rendering.md): 20,000 animated shapes at 120 Hz on M4; `drawingGroup()`/Metal not needed). Cap visible shapes at about 10,000.
 - **Motion**:
   - Spring zoom into a block, and morphing between the treemap and the sunburst (interpolating geometry by node ID).
   - Hover highlight; colors by category with system-adaptive light and dark palettes.
@@ -180,7 +180,7 @@ Rule: **no test touches the real home folder.** The engine takes its home root a
 - **On every PR** (macOS runner): `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, rule schema and fixture checks, build the XCFramework, `xcodebuild test`.
 - **On a version tag**:
   1. Build the Rust core for arm64 only (**Decided:** Apple silicon only; no Intel build).
-  2. Build the app, apply an ad-hoc signature (`codesign -s -`), and package a DMG.
+  2. Build the app, sign it with our self-signed certificate (private key from a GitHub secret, imported into a temporary CI keychain) as the last step, run `codesign --verify --strict`, and package a DMG that includes an `Applications` symlink.
   3. Sign the update with Sparkle's EdDSA key (private key stored as a GitHub secret) and update `appcast.xml`.
   4. Create the GitHub Release with the DMG and checksums.
   5. Bump the cask in our tap repository (`homebrew-tidemark`).
@@ -188,9 +188,9 @@ Rule: **no test touches the real home folder.** The engine takes its home root a
 
 ## 12. Signing, Gatekeeper and updates
 
-- **Ad-hoc signing**: Apple silicon requires a signature, and ad-hoc signing (`codesign -s -`) satisfies that. Downloaded apps are still quarantined, so on first launch users must allow the app in Privacy & Security (or run `xattr -dr com.apple.quarantine`).
+- **Self-signed signing** (decided after [spike 4](spikes/04-sparkle-updates.md)): a long-lived (about 20 years) self-signed code-signing certificate gives the app a stable designated requirement (bundle ID + certificate hash), so Full Disk Access survives updates. Gatekeeper shows the same "could not verify" warning as an ad-hoc app, and **Open Anyway** works ([spike 6](spikes/06-gatekeeper-first-launch.md)). The private key is a GitHub Actions secret; if it is ever lost, users re-grant Full Disk Access once. Downloaded apps are quarantined, so users approve the app once in Privacy & Security.
 - **Homebrew tap**: our own tap, outside `homebrew/cask`. Homebrew's Gatekeeper requirement is documented for official casks ([Homebrew docs](https://docs.brew.sh/Acceptable-Casks)); that it does not apply to third-party taps is an inference, not confirmed. **[spike]** Since Homebrew 6 users must `brew trust` a tap ([Homebrew 6.0](https://brew.sh/2026/06/11/homebrew-6.0.0/)), and they still have to allow the app once.
-- **Sparkle 2**: it verifies updates with our EdDSA key, independently of Apple signing. **[spike]**: confirm that installing an update over an ad-hoc signed app works on macOS 14–27, and decide whether the update keeps or clears the quarantine flag.
+- **Sparkle 2**: verified in [spike 4](spikes/04-sparkle-updates.md). Updates verify with our EdDSA key, install without a new Gatekeeper prompt, and need the app to run from `/Applications`: the app detects App Translocation and asks the user to move it. Still to test: an end-to-end update between two self-signed builds (M5).
 - If the owner later joins the Apple Developer Program, only the release workflow changes (Developer ID signing + notarization), and the official Homebrew cask becomes possible.
 
 ## 13. Security notes
@@ -201,7 +201,7 @@ Rule: **no test touches the real home folder.** The engine takes its home root a
 - The undo log and settings live in the user's Library and are never uploaded.
 - Panics in the Rust core are caught at the FFI boundary and returned to Swift as errors, so a bug cannot crash the app halfway through an operation. The executor writes each undo-log entry before moving the next item.
 
-## 14. Spikes before the MVP build (ordered)
+## 14. Spikes before the MVP build (done in M0; see [docs/spikes/](spikes/))
 
 1. getattrlistbulk walker: speed on a real disk vs `du`; the private size cost; dataless files not triggering downloads.
 2. UniFFI async/callback streaming into SwiftUI.

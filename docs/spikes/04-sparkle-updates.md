@@ -1,6 +1,6 @@
 # Spike 4: Sparkle 2 updates for an app without an Apple Developer ID
 
-**Verdict: Sparkle updates work, but ad-hoc signing makes every update silently revoke Full Disk Access.** A free, self-signed code-signing certificate fixes that (verified). Which one to use is **OPEN — awaiting user decision**.
+**Verdict: Sparkle updates work, but ad-hoc signing makes every update silently revoke Full Disk Access.** A free, self-signed code-signing certificate fixes that (verified). **Decided by the owner: self-signed certificate.**
 
 Code: [`spikes/sparkle/main.swift`](../../spikes/sparkle/main.swift). Sparkle 2.10.1 (official release), a local appcast served from `127.0.0.1`, and a throwaway Ed25519 key generated with OpenSSL (no keychain entry). v1 was installed the way users will install it: from a quarantined DMG, dragged to `/Applications` in Finder. Every step on screen was performed and confirmed by the project owner.
 

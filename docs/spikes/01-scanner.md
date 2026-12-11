@@ -53,9 +53,9 @@ One rule handles all of these, with no path lists.
 582 directories in the home folder (874 on the whole volume) could not be opened without Full Disk Access. They are counted, not fatal. The UI shows them as "hidden from us".
 
 ## New findings that change the plan
-1. **iOS simulator runtimes are separate APFS volumes in the same container**, so a Data-volume scan cannot see them. Here they are **53 GB** (iOS 26.4.1, 27.0, 27.1 at about 17.5 GB each). The spec must read them through `xcrun simctl runtime list` (and `diskutil apfs list` for the sizes) and show them as a "Developer → Simulator runtimes" item. Proposed spec change, needs the owner's OK.
+1. **iOS simulator runtimes are separate APFS volumes in the same container**, so a Data-volume scan cannot see them. Here they are **53 GB** (iOS 26.4.1, 27.0, 27.1 at about 17.5 GB each). The spec must read them through `xcrun simctl runtime list` (and `diskutil apfs list` for the sizes) and show them as a "Developer → Simulator runtimes" item. **Decided by the owner: in the MVP** (spec updated).
 2. **The "used" figure in `df` (330 GB) is about 59 GB more than what the scan sees (271 GB).** That gap comes from folders unreadable without Full Disk Access, plus volume metadata. There are no local snapshots on this Mac. The "why the numbers differ" explainer should show this gap explicitly.
-3. The cold-cache scan (72 s) misses the 30 s target in spec §6 for the first scan only. Warm scans are well under it. Proposed: keep the target for warm scans and stream results on the first scan.
+3. The cold-cache scan (72 s) misses the 30 s target in spec §6 for the first scan only. Warm scans are well under it. **Decided by the owner:** the 30 s target applies to warm rescans; the first scan streams results (spec updated).
 
 ## Not covered (left for M1)
 - Memory use of a real node tree (this spike only sums).
