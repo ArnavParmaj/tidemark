@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["engine", "cli", "ffi"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+libc = "0.2"
+rayon = "1"

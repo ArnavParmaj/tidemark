@@ -1,0 +1,10 @@
+[package]
+name = "tidemark-dev"
+description = "Developer CLI for the Tidemark engine (not shipped)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tidemark-engine = { path = "../engine" }

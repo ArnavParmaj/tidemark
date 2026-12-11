@@ -22,7 +22,19 @@ docs/      Research, spec, architecture, roadmap
 
 ## Building from source
 
-Not available yet; the code is being written. This section will list the exact steps (Rust toolchain, Xcode version, `scripts/build-xcframework.sh`, then open `apps/macos` in Xcode).
+The Rust engine builds today; the Mac app arrives in milestone M2.
+
+1. Install Rust with [rustup](https://rustup.rs). The exact version is pinned in `rust-toolchain.toml` and installed automatically.
+2. Build and test the engine:
+   ```bash
+   cd core
+   cargo test
+   ```
+3. Try the developer CLI on any folder (it only reads, never changes anything):
+   ```bash
+   cargo run --release -p tidemark-dev -- scan ~/Downloads --depth 2 --du
+   ```
+   `--du` compares the total with macOS's `du -x` command.
 
 ## Adding a cleanup rule
 
