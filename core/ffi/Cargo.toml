@@ -1,0 +1,19 @@
+[package]
+name = "tidemark-ffi"
+description = "UniFFI bindings for the Tidemark engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "lib"]
+name = "tidemark_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[dependencies]
+tidemark-engine = { path = "../engine" }
+uniffi = { version = "0.33", features = ["cli"] }

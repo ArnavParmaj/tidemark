@@ -16,11 +16,13 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 **Done.** Outcomes: scanner 6.6× faster than `du` and within 0.01%; packed buffers across UniFFI; Canvas is enough; Sparkle works; signing switched to a self-signed certificate so Full Disk Access survives updates. Not covered: macOS 14/15/26 (no test machines), the Homebrew tap, a self-signed → self-signed Sparkle update.
 
 ## M1: Engine skeleton and scanner
-- [ ] Rust workspace (`core/engine`, `core/ffi`, `core/cli`), CI on every PR
-- [ ] Scanner: device and mount guards, hard links, the arena tree, cancellation, progress
-- [ ] Filesystem fixture tests (hard links, clones, sparse files, symlinks, a mounted disk image, permission denied)
-- [ ] Dev CLI: `tidemark-dev scan <path>` prints a size tree matching `du -x -k`
-- [ ] Choose the bundle ID (depends on the GitHub owner name)
+- [x] Rust workspace (`core/engine`, `core/ffi`, `core/cli`), CI on every PR
+- [x] Scanner: device and mount guards, hard links, the arena tree, cancellation, progress
+- [x] Filesystem fixture tests (hard links, clones, sparse files, symlinks, a mounted disk image, permission denied)
+- [x] Dev CLI: `tidemark-dev scan <path>` prints a size tree matching `du -x -k`
+- [x] Choose the bundle ID: `io.github.arnavparmaj.tidemark`
+
+**Done.** Home folder (1.43 M files) in 6.6 s; totals match `du -x` exactly on static folders; tree uses about 88 bytes per item. A thin UniFFI `Scanner` (start, progress, cancel) is ready for M2.
 
 ## M2: Mac app shell and visualizer
 - [ ] Xcode project, XCFramework build script, Swift 6 strict concurrency

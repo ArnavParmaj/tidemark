@@ -19,6 +19,8 @@ Legend: **Decided** = answered by the project owner. **OPEN — awaiting user de
 | Distribution | **DMG on GitHub Releases** + **our own Homebrew tap** |
 | Updates | **Sparkle 2** with our own EdDSA key |
 | Telemetry | None |
+| Bundle ID | **`io.github.arnavparmaj.tidemark`** (decided in M1) |
+| Rust toolchain | Pinned in `rust-toolchain.toml` (1.93.1); bumped deliberately |
 
 Why this stack: the owner wants native look, feel and smoothness on both platforms, plus one shared engine. A web UI (Tauri) was considered and rejected because scrolling, text, menus and accessibility still feel like a web page. The cost we accept is building two UIs. The Rust core keeps the hard, safety-critical part (what to scan, what is safe, how to remove) written and tested once.
 
