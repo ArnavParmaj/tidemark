@@ -1,0 +1,39 @@
+name: Bug report
+description: Something is broken, crashes, or shows a wrong size
+labels: [bug, triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Scan my home folder\n2. Open Developer → Xcode\n3. ..."
+  - type: input
+    id: version
+    attributes:
+      label: Tidemark version
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac model
+      placeholder: macOS 27.2, MacBook Air M2
+    validations:
+      required: true
+  - type: dropdown
+    id: fda
+    attributes:
+      label: Is Full Disk Access granted?
+      options: ["Yes", "No", "Not sure"]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Please remove personal file names or paths you do not want to share.

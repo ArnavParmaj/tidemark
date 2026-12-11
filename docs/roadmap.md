@@ -1,0 +1,62 @@
+# Roadmap
+
+The order is fixed; there are no dates (**Decided**). Each milestone ends with something you can run and test. Milestones map to GitHub milestones once the repository exists.
+
+## M0: Spikes (prove the risky parts)
+From [architecture.md §14](architecture.md):
+- [ ] `getattrlistbulk` walker vs `du -x`: speed, the private size cost, dataless iCloud files not downloading
+- [ ] UniFFI async/callback streaming into a SwiftUI test app
+- [ ] SwiftUI Canvas vs Metal with 5,000 animated shapes
+- [ ] Sparkle 2 update over an ad-hoc signed app (macOS 14 → 27)
+- [ ] Full Disk Access probe reliability on macOS 14, 15, 26, 27
+- [ ] First launch of a downloaded ad-hoc signed app (DMG and tap) on macOS 14 and 27: "Open Anyway" or "is damaged"?
+
+Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture where a spike fails.
+
+## M1: Engine skeleton and scanner
+- [ ] Rust workspace (`core/engine`, `core/ffi`, `core/cli`), CI on every PR
+- [ ] Scanner: device and mount guards, hard links, the arena tree, cancellation, progress
+- [ ] Filesystem fixture tests (hard links, clones, sparse files, symlinks, a mounted disk image, permission denied)
+- [ ] Dev CLI: `tidemark-dev scan <path>` prints a size tree matching `du -x -k`
+- [ ] Choose the bundle ID (depends on the GitHub owner name)
+
+## M2: Mac app shell and visualizer
+- [ ] Xcode project, XCFramework build script, Swift 6 strict concurrency
+- [ ] Onboarding: unsigned-app guide, Full Disk Access flow, reduced mode
+- [ ] Overview with the category breakdown (Swift Charts)
+- [ ] Treemap and sunburst (layout in Rust, Canvas rendering), zoom, morph, hover, Reduce Motion, VoiceOver list
+
+## M3: Rules and safe cleanup
+- [ ] TOML rule loader, schema, safety lint, fixtures in CI
+- [ ] Initial rules: caches (tier 1), Xcode/simulators, Android, project folders (tier 2)
+- [ ] Plan → review screen → guards → Trash/commands → result summary
+- [ ] Undo log, History screen, restore
+
+## M4: App uninstaller
+- [ ] App list with sizes and last-used date ("unknown" when not known)
+- [ ] Leftovers by exact bundle ID; orphan leftovers for removed apps
+- [ ] Running-app check
+
+## M5: Large, old and duplicate files
+- [ ] Large (≥ 500 MB, adjustable) and old (≥ 12 months, adjustable) lists with Quick Look
+- [ ] Duplicates: size → partial hash → full hash; skip iCloud-only files; exclude hard links and clones
+
+## MVP release 0.1
+- [ ] Release workflow: arm64 build, ad-hoc signing, DMG, checksums, Sparkle appcast, GitHub Release
+- [ ] Homebrew tap `homebrew-tidemark`
+- [ ] README install guide with screenshots; first-run guide inside the app
+- [ ] Usability test with 3 beginners and 3 developers (spec §6 success criteria)
+
+## v1 (after 0.1)
+- [ ] Memory and background usage (simulators, Docker VM, Ollama)
+- [ ] iOS backups, Mail and Messages attachments (FDA; iOS backups need an extra confirmation)
+- [ ] Docker and AI models (Ollama, Hugging Face)
+- [ ] Menu bar indicator and optional low-space reminder
+- [ ] Incremental rescans with FSEvents
+
+## Later
+- [ ] Windows app (WinUI 3) on the same Rust core; Windows research (NTFS, MFT scanning, Recycle Bin)
+- [ ] Public CLI
+- [ ] Scan history ("what grew since last time")
+- [ ] Localization
+- [ ] Community rule packs

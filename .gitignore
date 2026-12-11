@@ -1,0 +1,9 @@
+.DS_Store
+/target/
+/core/target/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+/build/
+*.dmg
+/apps/macos/Generated/

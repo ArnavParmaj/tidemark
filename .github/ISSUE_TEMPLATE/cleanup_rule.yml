@@ -1,0 +1,30 @@
+name: Cleanup rule request
+description: Suggest something Tidemark should detect and explain
+labels: [rule, triage]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or app
+      placeholder: e.g. Gradle, Unity, Ollama
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Where does it store data?
+      description: Paths (use ~ for your home folder) and typical sizes.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Is it safe to remove? How do you get it back?
+      description: What breaks or rebuilds if it is removed? Does the tool have its own clean command?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Official docs or another way to confirm the path (please don't paste rule lists from other cleaners).
