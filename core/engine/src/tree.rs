@@ -41,7 +41,7 @@ pub struct Node {
     pub flags: u8,
     /// Bytes allocated on disk by this item itself (0 for hard-link duplicates).
     pub alloc: u64,
-    /// `alloc` plus all descendants. Valid after the scan finishes.
+    /// `alloc` plus all descendants seen so far. Kept up to date while scanning, exact afterwards.
     pub total: u64,
     /// Modification time, seconds since the Unix epoch.
     pub mtime: i64,
@@ -73,7 +73,7 @@ impl Tree {
             kind: Kind::Dir,
             flags: 0,
             alloc: root_alloc,
-            total: 0,
+            total: root_alloc,
             mtime: root_mtime,
         };
         Tree {
@@ -139,10 +139,13 @@ impl Tree {
     }
 
     /// Appends all entries of one directory. Returns the id of the first child.
-    /// Must be called at most once per directory.
+    /// Must be called at most once per directory. Running totals of all ancestors are updated,
+    /// so a tree read during the scan shows the bytes found so far.
     pub fn push_children(&mut self, parent: NodeId, entries: &[Entry]) -> NodeId {
         let first = self.nodes.len() as NodeId;
+        let mut added = 0;
         for e in entries {
+            added += e.alloc;
             let name_off = self.names.len() as u32;
             self.names.extend_from_slice(e.name);
             self.nodes.push(Node {
@@ -154,13 +157,21 @@ impl Tree {
                 kind: e.kind,
                 flags: e.flags,
                 alloc: e.alloc,
-                total: 0,
+                total: e.alloc,
                 mtime: e.mtime,
             });
         }
         let p = &mut self.nodes[parent as usize];
         p.first_child = first;
         p.child_count = entries.len() as u32;
+        let mut cur = parent;
+        loop {
+            self.nodes[cur as usize].total += added;
+            if cur == ROOT {
+                break;
+            }
+            cur = self.nodes[cur as usize].parent;
+        }
         first
     }
 
@@ -201,7 +212,13 @@ mod tests {
         let a = t.push_children(ROOT, &[e("a", Kind::Dir, 10), e("f", Kind::File, 5)]);
         let a1 = t.push_children(a, &[e("x", Kind::File, 100), e("b", Kind::Dir, 0)]);
         t.push_children(a1 + 1, &[e("y", Kind::File, 7)]);
+        let live = t.node(ROOT).total;
         t.compute_totals();
+        assert_eq!(
+            live,
+            t.node(ROOT).total,
+            "running totals match the final pass"
+        );
         assert_eq!(t.node(ROOT).total, 1 + 10 + 5 + 100 + 7);
         assert_eq!(t.node(a).total, 117);
         let y = t.find(Path::new("a/b/y")).unwrap();

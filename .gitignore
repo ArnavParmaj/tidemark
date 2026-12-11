@@ -14,3 +14,6 @@ spikes/render/RenderSpike.app/
 spikes/fda/FDAProbe.app/
 spikes/fda/fdaprobe
 spikes/sparkle/sparklespike
+/apps/macos/Tidemark.xcodeproj/
+/apps/macos/Config/Local.xcconfig
+/apps/macos/build/

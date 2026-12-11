@@ -1,6 +1,6 @@
 //! Developer CLI for the Tidemark engine. Not shipped to users.
 //!
-//! tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du]
+//! tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du] [--layout]
 
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
@@ -68,7 +68,9 @@ fn arg<T: std::str::FromStr>(args: &[String], flag: &str, default: T) -> T {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) != Some("scan") || args.len() < 3 {
-        eprintln!("usage: tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du]");
+        eprintln!(
+            "usage: tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du] [--layout]"
+        );
         return ExitCode::from(2);
     }
     let root = args[2].clone();
@@ -130,6 +132,47 @@ fn main() -> ExitCode {
         "unreadable {} folders (grant Full Disk Access to see them)",
         r.unreadable.len()
     );
+    if args.iter().any(|a| a == "--layout") {
+        let t0 = std::time::Instant::now();
+        let cats = tidemark_engine::category::categorize(t);
+        let t1 = t0.elapsed();
+        let req = tidemark_engine::layout::Request {
+            root: ROOT,
+            rings: 4,
+            min_fraction: 0.002,
+            aspect: 1.4,
+            free: 0,
+            hidden: 0,
+        };
+        let shapes = tidemark_engine::layout::layout(t, &cats.of, &req);
+        let names = [
+            "apps",
+            "developer",
+            "media",
+            "documents",
+            "caches",
+            "icloud",
+            "system",
+            "other",
+        ];
+        let mix: Vec<String> = cats
+            .totals
+            .iter()
+            .zip(names)
+            .filter(|(b, _)| **b > 0)
+            .map(|(b, n)| format!("{n} {}", human(*b)))
+            .collect();
+        println!(
+            "categories {} ({:.1} ms)",
+            mix.join(", "),
+            t1.as_secs_f64() * 1e3
+        );
+        println!(
+            "layout     {} shapes in {:.1} ms",
+            shapes.len(),
+            (t0.elapsed() - t1).as_secs_f64() * 1e3
+        );
+    }
     println!("skipped    {} mount points", r.skipped_mounts.len());
     for s in &r.skipped_mounts {
         println!("           {} ({})", s.path.display(), s.reason);

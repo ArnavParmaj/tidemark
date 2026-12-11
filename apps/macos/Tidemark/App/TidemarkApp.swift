@@ -1,0 +1,104 @@
+import CoreText
+import SwiftUI
+
+@main
+struct TidemarkApp: App {
+    @State private var model = AppModel()
+
+    init() {
+        // Bundled fonts (Space Grotesk, Geist Mono; SIL Open Font License).
+        if let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") {
+            CTFontManagerRegisterFontURLs(urls as CFArray, .process, true, nil)
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environment(model)
+        }
+        .defaultSize(width: 1240, height: 800)
+        .windowToolbarStyle(.unified)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("Scan This Mac") { model.startScan(.disk) }.keyboardShortcut("r")
+                Button("Scan a Folder…") { model.pickFolder() }.keyboardShortcut("o")
+            }
+            CommandMenu("View") {
+                Button("Sunburst") { model.chartTreemap = false }.keyboardShortcut("1")
+                Button("Treemap") { model.chartTreemap = true }.keyboardShortcut("2")
+                Button("Zoom Out") { model.zoomOut() }.keyboardShortcut(.upArrow, modifiers: .command)
+            }
+        }
+
+        Settings {
+            SettingsView()
+        }
+    }
+}
+
+struct SettingsView: View {
+    @AppStorage(Feedback.key) private var feedback = true
+    @AppStorage("onboarded") private var onboarded = true
+
+    var body: some View {
+        Form {
+            Toggle("Sounds and haptics", isOn: $feedback)
+            Text("A sound when a scan finishes, and a trackpad tick when you zoom.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button("Show Welcome Again") { onboarded = false }
+        }
+        .formStyle(.grouped)
+        .frame(width: 380)
+    }
+}
+
+/// App icon concept A, "Tide line": glass tile, layered water, one bright tide mark.
+struct AppIconView: View {
+    var body: some View {
+        GeometryReader { g in
+            let s = g.size.width / 100
+            ZStack {
+                tile.fill(LinearGradient(colors: [Color(hex: 0xF4F1EC), Color(hex: 0xD9E4E2)], startPoint: .top, endPoint: .bottom))
+                ZStack {
+                    wave(52, 7, s).fill(LinearGradient(colors: [Color(hex: 0x2BB39F), Color(hex: 0x0D5F63)], startPoint: .top, endPoint: .bottom))
+                    wave(68, 6, s).fill(LinearGradient(colors: [Color(hex: 0x146F78), Color(hex: 0x0B3640)], startPoint: .top, endPoint: .bottom))
+                    crest(s).stroke(Color(hex: 0xFFFDF8), style: StrokeStyle(lineWidth: 2.6 * s, lineCap: .round))
+                    Rectangle().fill(.white.opacity(0.3)).frame(height: 36 * s).frame(maxHeight: .infinity, alignment: .top)
+                }
+                .clipShape(tile)
+                tile.stroke(.white.opacity(0.8), lineWidth: max(0.5, s))
+            }
+            .frame(width: g.size.width, height: g.size.width)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private var tile: RoundedRectangle { RoundedRectangle(cornerRadius: 22.5, style: .continuous) }
+
+    private func wave(_ y: Double, _ amp: Double, _ s: Double) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: y * s))
+        p.addCurve(to: CGPoint(x: 36 * s, y: y * s), control1: CGPoint(x: 12 * s, y: (y - amp) * s), control2: CGPoint(x: 24 * s, y: (y - amp) * s))
+        p.addCurve(to: CGPoint(x: 72 * s, y: y * s), control1: CGPoint(x: 48 * s, y: (y + amp) * s), control2: CGPoint(x: 60 * s, y: (y + amp) * s))
+        p.addCurve(to: CGPoint(x: 100 * s, y: (y - 3) * s), control1: CGPoint(x: 84 * s, y: (y - amp) * s), control2: CGPoint(x: 92 * s, y: (y - amp) * s))
+        p.addLine(to: CGPoint(x: 100 * s, y: 100 * s))
+        p.addLine(to: CGPoint(x: 0, y: 100 * s))
+        p.closeSubpath()
+        return p
+    }
+
+    private func crest(_ s: Double) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: 52 * s))
+        p.addCurve(to: CGPoint(x: 36 * s, y: 52 * s), control1: CGPoint(x: 12 * s, y: 45 * s), control2: CGPoint(x: 24 * s, y: 45 * s))
+        p.addCurve(to: CGPoint(x: 72 * s, y: 52 * s), control1: CGPoint(x: 48 * s, y: 59 * s), control2: CGPoint(x: 60 * s, y: 59 * s))
+        p.addCurve(to: CGPoint(x: 100 * s, y: 49 * s), control1: CGPoint(x: 84 * s, y: 45 * s), control2: CGPoint(x: 92 * s, y: 45 * s))
+        return p
+    }
+}
+
+extension Color {
+    init(hex: UInt32) { self.init(nsColor: NSColor(hex: hex)) }
+}

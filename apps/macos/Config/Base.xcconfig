@@ -1,0 +1,9 @@
+// Shared settings. Builds are unsigned by default (CI, contributors).
+// To sign local builds with a stable identity (so Full Disk Access survives rebuilds), create
+// Config/Local.xcconfig (gitignored) with, for example:
+//   CODE_SIGN_IDENTITY = <SHA-1 of your Apple Development certificate>
+//   CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+CODE_SIGN_STYLE = Manual
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
