@@ -22,8 +22,6 @@ docs/      Research, spec, architecture, roadmap
 
 ## Building from source
 
-The Rust engine builds today; the Mac app arrives in milestone M2.
-
 1. Install Rust with [rustup](https://rustup.rs). The exact version is pinned in `rust-toolchain.toml` and installed automatically.
 2. Build and test the engine:
    ```bash
@@ -35,6 +33,14 @@ The Rust engine builds today; the Mac app arrives in milestone M2.
    cargo run --release -p tidemark-dev -- scan ~/Downloads --depth 2 --du
    ```
    `--du` compares the total with macOS's `du -x` command.
+4. Build the Mac app (Xcode 16 or later, Apple silicon):
+   ```bash
+   brew install xcodegen
+   cd apps/macos
+   xcodegen generate
+   open Tidemark.xcodeproj
+   ```
+   Xcode builds the Rust engine itself (`scripts/build-xcframework.sh`). Builds are unsigned by default. To keep Full Disk Access across rebuilds, sign with a stable certificate: create `apps/macos/Config/Local.xcconfig` (it is gitignored) with `CODE_SIGN_IDENTITY = <your certificate's SHA-1>`.
 
 ## Adding a cleanup rule
 

@@ -34,3 +34,25 @@ jobs:
         run: cargo test --locked
       - name: Scan smoke test (dev CLI vs du)
         run: cargo run --release --locked -p tidemark-dev -- scan .. --depth 1 --du
+
+  app:
+    name: macOS app (unsigned build)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        working-directory: core
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: apps/macos
+        run: xcodegen generate
+      - name: Build
+        working-directory: apps/macos
+        run: >
+          xcodebuild -project Tidemark.xcodeproj -scheme Tidemark -configuration Debug
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO build

@@ -417,9 +417,19 @@ struct NodeActions: View {
 extension View {
     /// Floating glass: Liquid Glass on macOS 26, a material before that.
     @ViewBuilder func glassCard(cornerRadius: CGFloat) -> some View {
+        #if compiler(>=6.2) // Liquid Glass needs the macOS 26 SDK
         if #available(macOS 26, *) {
             self.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
         } else {
+            materialCard(cornerRadius)
+        }
+        #else
+        materialCard(cornerRadius)
+        #endif
+    }
+
+    private func materialCard(_ cornerRadius: CGFloat) -> some View {
+        Group {
             self.background(.regularMaterial, in: .rect(cornerRadius: cornerRadius))
                 .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(Theme.line))
                 .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
