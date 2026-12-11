@@ -27,7 +27,7 @@ The result was the same whether the app was launched from Finder by the user or 
 ## Findings
 1. **The user-level `TCC.db` does not exist on macOS 27**, which confirms the forum report from Phase 1. Never use it as a probe.
 2. Use several probes and decide by majority. Treat `ENOENT` as "unknown". A Mac without Mail set up still has the Safari and Cookies folders, so at least one probe always exists.
-3. **The grant survived a rebuild** (new binary and new ad-hoc signature, same path and bundle ID). Whether it survives a **Sparkle update** that replaces the whole bundle is tested in spike 4.
+3. **Correction after spike 4:** an early test suggested the grant survives a rebuild, but that result could not be reproduced. With a verified new CDHash (checked with `codesign -dvvv`), an **ad-hoc signed app loses the grant on every new build**. With a stable self-signed certificate the grant is kept. See [spike 4](04-sparkle-updates.md).
 4. Unexplained once: the user's first grant did not take effect (still 9 blocked) until the app was removed from the list and added again. Onboarding should tell users: "If it still says no access, remove Tidemark from the list with − and add it again."
 5. The probe does not add the app to the Full Disk Access list by itself. The user adds it with + (or by dragging), so onboarding needs a "Show Tidemark in Finder" button next to the "Open Settings" button.
 
