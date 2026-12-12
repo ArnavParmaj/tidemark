@@ -40,6 +40,10 @@ struct Sidebar: View {
                         meter: nil, selected: model.section == .cleanup) {
                 model.section = .cleanup
             }
+            LocationRow(icon: "square.grid.2x2", title: "Apps", subtitle: "remove apps and leftovers",
+                        meter: nil, selected: model.section == .apps) {
+                model.section = .apps
+            }
             LocationRow(icon: "clock.arrow.circlepath", title: "History", subtitle: "put back from the Trash",
                         meter: nil, selected: model.section == .history) {
                 model.section = .history

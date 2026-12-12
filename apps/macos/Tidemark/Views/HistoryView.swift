@@ -21,7 +21,7 @@ struct HistoryView: View {
                         : "Items still in the Trash can be put back where they were. Nothing is ever overwritten.")
                     .font(Theme.sans(14)).foregroundStyle(Theme.ink2).padding(.top, 6).padding(.bottom, 18)
                 ForEach(c.history, id: \.index) { e in
-                    Row(entry: e, home: c.home) { problem = c.putBack(e) }
+                    Row(entry: e, home: c.home) { Task { problem = await c.putBack(e) } }
                 }
             }
             .padding(.horizontal, 32).padding(.vertical, 28)

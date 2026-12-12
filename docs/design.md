@@ -38,7 +38,7 @@ The owner rejected mockup v1 as generic. Its tells: glass cards on everything, b
 | Typography | **Space Grotesk** for text and headlines, **Geist Mono** for sizes and numbers. Both are SIL Open Font License, bundled with the app (licence files ship with it). Picked from a live specimen of ten faces. |
 | Colors | Category palette kept, with **Other changed from violet to warm taupe**. The palette was checked for deuteranopia, protanopia and tritanopia; the closest pair must stay at least ΔE 12 apart. To pass, Caches moved from green to a muted citron. |
 | App icon | **Concept A, "Tide line"**: a glass tile, layered water, one bright tide mark. |
-| Sidebar | **Locations** (Macintosh HD, scanned folders, external drives) instead of sections. Future tools (Cleanup, Uninstaller) get their own sidebar group when they are built. |
+| Sidebar | **Locations** (Macintosh HD, scanned folders, external drives) instead of sections. A **Tools** group below holds Clean Up, Apps (uninstaller) and History. Every scanned location stays listed; switching shows its kept scan, and only Scan Again rescans. |
 | Free space | Shown inside the ring as a hatched segment, and as the hatched end of the capacity bar. |
 | Unsigned-app help | Not in onboarding (the app is already open by then). It goes in the **README install steps**, the **DMG background image**, and the **notes of each GitHub release**. |
 

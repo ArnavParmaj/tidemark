@@ -132,7 +132,7 @@ pub fn orphans(home: &Path, installed: &HashSet<String>) -> Vec<(String, Vec<Lef
         .filter(|id| {
             let l = id.to_lowercase();
             !l.starts_with("com.apple.")
-                && !l.starts_with("io.github.arnavparmaj.tidemark")
+                && l != "io.github.arnavparmaj.tidemark"
                 && !installed.contains(&l)
         })
         .map(|id| {

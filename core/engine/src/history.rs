@@ -134,24 +134,25 @@ pub fn restore(trash_path: &Path, original: &Path) -> Result<(), String> {
 
 /// Puts back the item of entry `index` and logs the restore (also a failed one).
 pub fn restore_entry(dir: &Path, index: usize, now: i64) -> Result<(), String> {
-    record_restore(dir, index, now, |e| {
-        restore(Path::new(&e.trash_path), Path::new(&e.path))
-    })
-}
-
-/// Logs a put-back of entry `index` done by `put_back` (the app does it for admin items).
-pub fn record_restore(
-    dir: &Path,
-    index: usize,
-    now: i64,
-    put_back: impl FnOnce(&Entry) -> Result<(), String>,
-) -> Result<(), String> {
     let log = read(dir);
-    let e = log.get(index).ok_or("History changed; open it again.")?;
     if !restorable(&log).contains(&index) {
         return Err("It is no longer in the Trash, or was already put back.".into());
     }
-    let result = put_back(e);
+    let e = &log[index];
+    let result = restore(Path::new(&e.trash_path), Path::new(&e.path));
+    log_restore(dir, index, now, result)
+}
+
+/// Logs a put-back of entry `index` with its result, and returns that result. For admin items
+/// the app checks the entry is restorable, moves the item itself, then logs it here.
+pub fn log_restore(
+    dir: &Path,
+    index: usize,
+    now: i64,
+    result: Result<(), String>,
+) -> Result<(), String> {
+    let log = read(dir);
+    let e = log.get(index).ok_or("History changed; open it again.")?;
     let entry = Entry {
         action: Action::Restore,
         time: now,
@@ -247,5 +248,13 @@ mod tests {
         assert_eq!((log[1].action.clone(), log[1].time), (Action::Restore, 5));
         assert!(restore_entry(&dir, 0, 6).is_err());
         assert!(restore_entry(&dir, 9, 6).is_err());
+
+        // An item the app moved back itself (admin): logged although it has left the Trash.
+        let (orig2, trash2) = (t.join("b/app"), t.join("Trash/app"));
+        append(&dir, &entry(Action::Clean, &orig2, &trash2)).unwrap();
+        let i = read(&dir).len() - 1;
+        log_restore(&dir, i, 7, Ok(())).unwrap();
+        assert_eq!(read(&dir).last().unwrap().action, Action::Restore);
+        assert!(log_restore(&dir, 99, 7, Ok(())).is_err());
     }
 }

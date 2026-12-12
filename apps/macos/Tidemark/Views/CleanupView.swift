@@ -43,7 +43,6 @@ struct CleanupView: View {
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
         .onAppear { c.loadSimulators() }
-        .sheet(isPresented: $c.reviewing) { ReviewSheet() }
     }
 
     private var subtitle: String {
@@ -54,12 +53,12 @@ struct CleanupView: View {
     }
 }
 
-private struct TierDot: View {
+struct TierDot: View {
     let tier: UInt8
     var body: some View {
-        Circle().fill(tier == 1 ? Color.green : tier == 2 ? Color.yellow : Color.orange)
+        Circle().fill(tier == 1 ? Color.green : tier == 2 ? Color.yellow : tier == 3 ? Color.orange : Color.red)
             .frame(width: 7, height: 7)
-            .accessibilityLabel(tier == 1 ? "Safe cache" : tier == 2 ? "Rebuildable" : "Your data")
+            .accessibilityLabel(tier == 1 ? "Safe cache" : tier == 2 ? "Rebuildable" : tier == 3 ? "Your data" : "App")
     }
 }
 
@@ -145,12 +144,12 @@ private struct ItemLine: View {
     }
 }
 
-private func tilde(_ path: String, home: String) -> String {
+func tilde(_ path: String, home: String) -> String {
     path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
 }
 
 /// The dry run: exactly what will happen to each ticked item, then progress, then the summary.
-private struct ReviewSheet: View {
+struct ReviewSheet: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -178,7 +177,7 @@ private struct ReviewSheet: View {
 
     private var review: some View {
         let c = model.cleanup
-        let items = c.selectedItems
+        let items = c.reviewItems
         let ok = items.filter { c.problems[$0.id] == nil }
         return VStack(alignment: .leading, spacing: 0) {
             Text("Review").font(Theme.sans(22, .semibold)).tracking(-0.6)
@@ -223,7 +222,8 @@ private struct ReviewSheet: View {
 
     @ViewBuilder private func method(_ item: CleanItem) -> some View {
         if item.undoable || (model.cleanup.testHome && item.fallbackTrash) {
-            Text(item.undoable ? "Moves to the Trash" : "Moves to the Trash (test mode: commands don't run)").font(Theme.sans(11.5)).foregroundStyle(Theme.ink2)
+            Text(!item.undoable ? "Moves to the Trash (test mode: commands don't run)"
+                 : item.admin ? "Moves to the Trash · asks for your Mac password" : "Moves to the Trash").font(Theme.sans(11.5)).foregroundStyle(Theme.ink2)
         } else {
             (Text("Runs ") + Text(item.command.joined(separator: " ")).font(Theme.mono(11)) + Text(" · can't be undone"))
                 .font(Theme.sans(11.5, .medium)).foregroundStyle(.orange)

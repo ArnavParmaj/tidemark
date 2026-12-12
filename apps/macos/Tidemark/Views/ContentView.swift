@@ -16,6 +16,8 @@ struct ContentView: View {
                 CleanupView()
             } else if model.section == .history {
                 HistoryView()
+            } else if model.section == .apps {
+                AppsView()
             } else {
             HStack(spacing: 0) {
                 ZStack {
@@ -49,6 +51,7 @@ struct ContentView: View {
             }
             .overlay(alignment: .top) { if model.phase == .scanning { ScanProgressLine() } }
         }
+        .sheet(isPresented: Binding(get: { model.cleanup.reviewing }, set: { model.cleanup.reviewing = $0 })) { ReviewSheet() }
         .navigationTitle("")
         .frame(minWidth: 1000, minHeight: 640)
         .accessibilityHidden(!onboarded)

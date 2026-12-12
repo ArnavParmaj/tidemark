@@ -272,10 +272,7 @@ pub fn history_record_restore(
     now: i64,
     error: Option<String>,
 ) -> Option<String> {
-    history::record_restore(dir.as_ref(), index as usize, now, |_| {
-        error.map_or(Ok(()), Err)
-    })
-    .err()
+    history::log_restore(dir.as_ref(), index as usize, now, error.map_or(Ok(()), Err)).err()
 }
 
 #[uniffi::export]

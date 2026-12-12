@@ -37,9 +37,9 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] Undo log, History screen, restore
 
 ## M4: App uninstaller
-- [ ] App list with sizes and last-used date ("unknown" when not known)
-- [ ] Leftovers by exact bundle ID; orphan leftovers for removed apps
-- [ ] Running-app check
+- [x] App list with sizes and last-used date ("unknown" when not known)
+- [x] Leftovers by exact bundle ID; orphan leftovers for removed apps
+- [x] Running-app check
 
 ## M5: Large, old and duplicate files
 - [ ] Large (≥ 500 MB, adjustable) and old (≥ 12 months, adjustable) lists with Quick Look
