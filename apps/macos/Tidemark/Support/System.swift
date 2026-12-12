@@ -12,7 +12,8 @@ enum Feedback {
     static var hapticStrength: Int { UserDefaults.standard.object(forKey: hapticKey) as? Int ?? (enabled ? 1 : 0) }
     private static var lastTick = Date.distantPast
 
-    static func scanFinished() {
+    /// A scan or a clean-up finished.
+    static func finished() {
         guard enabled else { return }
         NSSound(named: "Glass")?.play()
     }
