@@ -68,17 +68,40 @@ pub struct PlanItem {
 
 /// Records the item's identity now, so `check` can refuse it if it changes before acting.
 pub fn plan(rule: &Rule, path: &Path, bytes: u64, home: &Path) -> Result<PlanItem, String> {
+    let root = rule_root(rule, path, home).ok_or("It is outside the rule's folders.")?;
+    plan_in(
+        &rule.id,
+        path,
+        bytes,
+        root,
+        rule.method.clone(),
+        rule.requires_not_running.clone(),
+    )
+}
+
+/// Like [`plan`] for items no rule describes (apps and their leftovers): `root` is the folder
+/// the item must stay inside, such as `/Applications` or `~/Library/Caches`.
+pub fn plan_in(
+    id: &str,
+    path: &Path,
+    bytes: u64,
+    root: PathBuf,
+    method: Method,
+    requires_not_running: Vec<String>,
+) -> Result<PlanItem, String> {
     let m = fs::symlink_metadata(path).map_err(|_| "It no longer exists.".to_string())?;
     if m.file_type().is_symlink() {
         return Err("It is a link to somewhere else; Tidemark never follows links.".into());
     }
-    let root = rule_root(rule, path, home).ok_or("It is outside the rule's folders.")?;
+    if !path.starts_with(&root) || path == root {
+        return Err("It is outside the folder it was found in.".into());
+    }
     Ok(PlanItem {
-        rule_id: rule.id.clone(),
+        rule_id: id.to_string(),
         path: path.to_path_buf(),
         bytes,
-        method: rule.method.clone(),
-        requires_not_running: rule.requires_not_running.clone(),
+        method,
+        requires_not_running,
         root,
         dev: m.dev(),
         ino: m.ino(),

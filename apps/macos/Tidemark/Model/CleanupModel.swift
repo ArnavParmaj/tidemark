@@ -1,8 +1,8 @@
 import AppKit
 import Observation
 
-/// One thing that can be cleaned: a rule's finding, a simulator runtime or simulator, or a
-/// simulator left over from a runtime.
+/// One thing that can be cleaned: a rule's finding, a simulator runtime or simulator, a
+/// simulator left over from a runtime, or an app or one of its leftovers.
 struct CleanItem: Identifiable, Hashable {
     let id: String
     let ruleID: String
@@ -18,6 +18,10 @@ struct CleanItem: Identifiable, Hashable {
     let explain: String
     let rebuild: String
     let requiresNotRunning: [String]
+    /// Apps and their leftovers: the folder the item must stay in (no rule describes them).
+    var appRoot: String? = nil
+    /// Owned by the system: moved with the administrator password prompt.
+    var admin = false
     var undoable: Bool { command.isEmpty }
 }
 
@@ -58,8 +62,12 @@ final class CleanupModel {
     var loadingSimulators = false
     var selected: Set<String> = []
 
-    /// Review sheet state.
+    /// Review sheet state: the items under review, and who to tell what was cleaned.
     var reviewing = false
+    var reviewItems: [CleanItem] = []
+    private var afterClean: ((Set<String>) -> Void)?
+    private let uninstaller = Uninstaller()
+    private var planIDs: [String: UInt32] = [:]
     var problems: [String: String] = [:]
     var running = false
     var current = ""
@@ -124,19 +132,43 @@ final class CleanupModel {
 
     // MARK: Review and clean
 
-    /// Records what each finding looks like now; the review screen shows anything that can't be cleaned.
+    /// The ticked Clean Up items.
     func review() {
+        review(selectedItems) { [weak self] done in
+            guard let self else { return }
+            selected.subtract(done)
+            for i in groups.indices { groups[i].items.removeAll { done.contains($0.id) } }
+            groups.removeAll { $0.items.isEmpty }
+            for i in simulators.indices { simulators[i].leftovers.removeAll { done.contains($0.id) } }
+            simulators.removeAll { $0.items.allSatisfy { done.contains($0.id) } }
+        }
+    }
+
+    /// Records what each item looks like now; the review screen shows anything that can't be
+    /// cleaned. `afterClean` gets the IDs of the items that were cleaned.
+    func review(_ items: [CleanItem], afterClean: @escaping (Set<String>) -> Void) {
         outcomes = nil
         problems = [:]
-        let ids = selectedItems.compactMap(\.findingID)
-        for p in scanner.prepare(ids: ids) {
+        reviewItems = items
+        self.afterClean = afterClean
+        for p in scanner.prepare(ids: items.compactMap(\.findingID)) {
             if let e = p.error { problems["f\(p.id)"] = e }
+        }
+        planIDs = [:]
+        for item in items {
+            guard let root = item.appRoot, let path = item.path else { continue }
+            let id = UInt32(planIDs.count)
+            planIDs[item.id] = id
+            let app = item.requiresNotRunning.first ?? ""
+            if let e = uninstaller.prepare(id: id, path: path, root: root, bundleId: app, bytes: item.bytes) {
+                problems[item.id] = e
+            }
         }
         reviewing = true
     }
 
     func clean() {
-        let items = selectedItems.filter { problems[$0.id] == nil }
+        let items = reviewItems.filter { problems[$0.id] == nil }
         running = true
         Task {
             var results: [CleanOutcome] = []
@@ -152,21 +184,17 @@ final class CleanupModel {
             }
             outcomes = results
             running = false
-            let done = Set(results.filter { $0.error == nil }.map(\.id))
-            selected.subtract(done)
-            for i in groups.indices { groups[i].items.removeAll { done.contains($0.id) } }
-            groups.removeAll { $0.items.isEmpty }
-            for i in simulators.indices { simulators[i].leftovers.removeAll { done.contains($0.id) } }
-            simulators.removeAll { $0.items.allSatisfy { done.contains($0.id) } }
+            // macOS's password prompt can close the sheet; bring it back for the summary.
+            reviewing = true
+            afterClean?(Set(results.filter { $0.error == nil }.map(\.id)))
             Feedback.finished()
         }
     }
 
     private func clean(_ item: CleanItem) async -> CleanOutcome {
-        if let id = item.findingID {
-            let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
-            if let e = scanner.check(id: id, running: running) { return fail(item, e) }
-        }
+        let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+        if let id = item.findingID, let e = scanner.check(id: id, running: running) { return fail(item, e) }
+        if let id = planIDs[item.id], let e = uninstaller.check(id: id, running: running) { return fail(item, e) }
         // A tool's command acts on the real home folder, so a test home never runs one.
         if !item.command.isEmpty && testHome && !item.fallbackTrash {
             return fail(item, "Commands don't run in test mode.")
@@ -180,6 +208,11 @@ final class CleanupModel {
             }
         }
         guard let path = item.path else { return fail(item, "Nothing to move to the Trash.") }
+        if item.admin {
+            let dest = Admin.trashDestination(for: path)
+            if let e = await Admin.move(path, to: dest) { return fail(item, e) }
+            return CleanOutcome(item: item, error: nil, trashURL: URL(fileURLWithPath: dest), commandOutput: "")
+        }
         var out: NSURL?
         do {
             try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &out)
@@ -198,8 +231,23 @@ final class CleanupModel {
     func loadHistory() { history = historyEntries(dir: historyDir) }
 
     /// Puts an item back from the Trash; returns why not, if it couldn't.
-    func putBack(_ e: HistoryEntry) -> String? {
-        let error = historyRestore(dir: historyDir, index: e.index, now: Int64(Date().timeIntervalSince1970))
+    func putBack(_ e: HistoryEntry) async -> String? {
+        let now = Int64(Date().timeIntervalSince1970)
+        let error: String?
+        if e.admin {
+            // Moved with the password prompt, so it goes back the same way.
+            if !e.restorable || !FileManager.default.fileExists(atPath: e.trashPath) {
+                error = "It is no longer in the Trash, or was already put back."
+            } else if FileManager.default.fileExists(atPath: e.path) {
+                error = historyRecordRestore(dir: historyDir, index: e.index, now: now, error: "Something with the same name is there now.")
+                    ?? "Something with the same name is there now."
+            } else {
+                let moved = await Admin.move(e.trashPath, to: e.path)
+                error = historyRecordRestore(dir: historyDir, index: e.index, now: now, error: moved) ?? moved
+            }
+        } else {
+            error = historyRestore(dir: historyDir, index: e.index, now: now)
+        }
         loadHistory()
         return error
     }
@@ -212,10 +260,46 @@ final class CleanupModel {
     private func record(_ o: CleanOutcome) -> String? {
         historyAdd(dir: historyDir, time: Int64(Date().timeIntervalSince1970), ruleId: o.item.ruleID, name: o.item.title,
                    path: o.item.path ?? "", trashPath: o.trashURL?.path ?? "", bytes: o.item.bytes,
-                   command: o.trashURL == nil ? o.item.command.joined(separator: " ") : "", error: o.error ?? "")
+                   command: o.trashURL == nil ? o.item.command.joined(separator: " ") : "", error: o.error ?? "",
+                   admin: o.item.admin && o.trashURL != nil)
     }
 
     private func fail(_ item: CleanItem, _ why: String) -> CleanOutcome {
         CleanOutcome(item: item, error: why, trashURL: nil, commandOutput: "")
+    }
+}
+
+/// Moves an item the user can't move alone (owned by the system), through macOS's administrator
+/// password prompt running one fixed `mv -n`. Tidemark never sees the password. See spike 7.
+enum Admin {
+    /// A free name in the user's Trash, like Finder's "Name 12.34.56".
+    static func trashDestination(for path: String) -> String {
+        let trash = NSHomeDirectory() + "/.Trash/"
+        let name = (path as NSString).lastPathComponent
+        var dest = trash + name
+        if FileManager.default.fileExists(atPath: dest) {
+            let stamp = Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
+            let ext = (name as NSString).pathExtension
+            let base = (name as NSString).deletingPathExtension + " " + stamp.replacingOccurrences(of: ":", with: ".")
+            dest = trash + (ext.isEmpty ? base : base + "." + ext)
+        }
+        return dest
+    }
+
+    /// Nil on success, else why not. Never overwrites: `mv -n`, then checks the item really moved.
+    static func move(_ from: String, to: String) async -> String? {
+        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let cmd = "/bin/mv -n -- \(q(from)) \(q(to))"
+        let script = "do shell script \"" + cmd.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"") + "\" with administrator privileges"
+        return await MainActor.run {
+            var err: NSDictionary?
+            NSAppleScript(source: script)?.executeAndReturnError(&err)
+            if let err {
+                return (err[NSAppleScript.errorNumber] as? Int) == -128 ? "Cancelled." : (err[NSAppleScript.errorMessage] as? String ?? "The move failed.")
+            }
+            let fm = FileManager.default
+            return fm.fileExists(atPath: to) && !fm.fileExists(atPath: from) ? nil : "Nothing was moved: something with the same name is there."
+        }
     }
 }

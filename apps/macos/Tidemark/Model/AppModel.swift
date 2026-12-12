@@ -43,6 +43,7 @@ final class AppModel {
     private var kept: [Target: Kept] = [:]
     private struct Kept { let scanner: Scanner; let stats: ScanStats; let lastScan: Date?; let categoryTotals: [UInt64] }
     let cleanup: CleanupModel
+    let apps: AppsModel
     private var poll: Timer?
 
     var phase: Phase = .idle
@@ -64,7 +65,7 @@ final class AppModel {
     var chartTreemap = false
     var ledgerTab: LedgerTab = .folders
     var section: Section = .map
-    enum Section: Hashable { case map, cleanup, history }
+    enum Section: Hashable { case map, cleanup, apps, history }
     enum LedgerTab: Hashable { case folders, categories }
 
     var focus: NodeInfo? { focusChain.last }
@@ -83,6 +84,7 @@ final class AppModel {
         let first = Scanner()
         scanner = first
         cleanup = CleanupModel(scanner: first)
+        apps = AppsModel(cleanup: cleanup)
         refreshCapacity()
         if cleanup.testHome { startScan(.folder(URL(fileURLWithPath: cleanup.home))) }
     }

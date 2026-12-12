@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tidemark_engine::apps;
 use tidemark_engine::category::{Categories, categorize, user_facing};
 use tidemark_engine::cleanup::{self, PlanItem};
 use tidemark_engine::history::{self, Action};
@@ -192,6 +193,8 @@ pub struct HistoryEntry {
     pub bytes: u64,
     pub command: String,
     pub error: String,
+    /// Moved with the administrator prompt; putting it back needs it too.
+    pub admin: bool,
     /// Still in the Trash and not put back yet.
     pub restorable: bool,
 }
@@ -209,6 +212,7 @@ pub fn history_add(
     bytes: u64,
     command: String,
     error: String,
+    admin: bool,
 ) -> Option<String> {
     let e = history::Entry {
         action: Action::Clean,
@@ -220,6 +224,7 @@ pub fn history_add(
         bytes,
         command,
         error,
+        admin,
     };
     history::append(dir.as_ref(), &e)
         .err()
@@ -245,6 +250,7 @@ pub fn history_entries(dir: String) -> Vec<HistoryEntry> {
             bytes: e.bytes,
             command: e.command,
             error: e.error,
+            admin: e.admin,
             restorable: ok.contains(&i),
         })
         .collect();
@@ -258,9 +264,141 @@ pub fn history_restore(dir: String, index: u32, now: i64) -> Option<String> {
     history::restore_entry(dir.as_ref(), index as usize, now).err()
 }
 
+/// Logs a put-back the app did itself (admin items); `error` is why it failed, if it did.
+#[uniffi::export]
+pub fn history_record_restore(
+    dir: String,
+    index: u32,
+    now: i64,
+    error: Option<String>,
+) -> Option<String> {
+    history::log_restore(dir.as_ref(), index as usize, now, error.map_or(Ok(()), Err)).err()
+}
+
 #[uniffi::export]
 pub fn history_clear(dir: String) -> Option<String> {
     history::clear(dir.as_ref()).err().map(|e| e.to_string())
+}
+
+#[derive(uniffi::Record)]
+pub struct AppLeftover {
+    pub path: String,
+    /// "Caches", "Preferences", …
+    pub kind: String,
+    /// Matched by app name, not bundle ID: may be shared with another app.
+    pub maybe_shared: bool,
+    pub bytes: u64,
+}
+
+#[derive(uniffi::Record)]
+pub struct Orphan {
+    pub bundle_id: String,
+    pub leftovers: Vec<AppLeftover>,
+}
+
+#[derive(uniffi::Record)]
+pub struct BrewCask {
+    pub app_path: String,
+    pub token: String,
+}
+
+fn leftover_info(l: apps::Leftover) -> AppLeftover {
+    AppLeftover {
+        bytes: apps::alloc_size(&l.path),
+        path: l.path.display().to_string(),
+        kind: l.kind,
+        maybe_shared: l.maybe_shared,
+    }
+}
+
+/// An app's leftovers in `home`'s Library by exact bundle ID, with sizes. Blocks: call off the main thread.
+#[uniffi::export]
+pub fn app_leftovers(home: String, bundle_id: String, app_name: String) -> Vec<AppLeftover> {
+    apps::leftovers(home.as_ref(), &bundle_id, Some(&app_name))
+        .into_iter()
+        .map(leftover_info)
+        .collect()
+}
+
+/// Leftovers of apps that are gone. `installed` holds the bundle IDs of every app on the Mac and
+/// every bundle inside one. Blocks: call off the main thread.
+#[uniffi::export]
+pub fn app_orphans(home: String, installed: Vec<String>) -> Vec<Orphan> {
+    let installed = installed.into_iter().map(|s| s.to_lowercase()).collect();
+    apps::orphans(home.as_ref(), &installed)
+        .into_iter()
+        .map(|(bundle_id, l)| Orphan {
+            bundle_id,
+            leftovers: l.into_iter().map(leftover_info).collect(),
+        })
+        .collect()
+}
+
+/// Bytes allocated by a file or folder and everything in it. Blocks.
+#[uniffi::export]
+pub fn alloc_size(path: String) -> u64 {
+    apps::alloc_size(path.as_ref())
+}
+
+/// Apps Homebrew installed, by exact path. Blocks (runs `brew info`).
+#[uniffi::export]
+pub fn brew_casks(home: String) -> Vec<BrewCask> {
+    apps::find_brew_casks(home.as_ref())
+        .into_iter()
+        .map(|(p, token)| BrewCask {
+            app_path: p.display().to_string(),
+            token,
+        })
+        .collect()
+}
+
+/// Review plans for items no rule describes: apps and their leftovers.
+#[derive(uniffi::Object, Default)]
+pub struct Uninstaller {
+    plans: Mutex<HashMap<u32, PlanItem>>,
+}
+
+#[uniffi::export]
+impl Uninstaller {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    /// Records what the item at `path` looks like now. `root` is the folder it must stay in;
+    /// `bundle_id` is the app that must not be running. `None` means ready, else why not.
+    pub fn prepare(
+        &self,
+        id: u32,
+        path: String,
+        root: String,
+        bundle_id: String,
+        bytes: u64,
+    ) -> Option<String> {
+        let method = Method::Simple(Simple::Trash);
+        match cleanup::plan_in(
+            &bundle_id,
+            path.as_ref(),
+            bytes,
+            root.into(),
+            method,
+            vec![bundle_id.clone()],
+        ) {
+            Ok(p) => {
+                self.plans.lock().unwrap().insert(id, p);
+                None
+            }
+            Err(e) => Some(e),
+        }
+    }
+
+    /// The guards, right before acting: `None` means go ahead.
+    pub fn check(&self, id: u32, running: Vec<String>) -> Option<String> {
+        match self.plans.lock().unwrap().get(&id) {
+            Some(p) => cleanup::check(p, &running).err(),
+            None => Some("Not reviewed.".into()),
+        }
+    }
 }
 
 /// Runs a finding's or simulator's clean command (allowlisted tools only, no shell, 10 min limit).
