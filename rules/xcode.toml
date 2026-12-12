@@ -1,0 +1,11 @@
+[[rule]]
+id       = "xcode.derived-data"
+name     = "Xcode build leftovers (DerivedData)"
+category = "developer"
+tier     = 2
+paths    = ["~/Library/Developer/Xcode/DerivedData/*"]
+method   = "trash"
+requires_not_running = ["com.apple.dt.Xcode"]
+explain  = "Temporary build files Xcode creates for every project you open."
+rebuild  = "Xcode recreates them on the next build, which takes longer the first time."
+docs     = "https://developer.apple.com/documentation/xcode/build-system"

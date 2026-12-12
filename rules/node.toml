@@ -1,0 +1,10 @@
+[[rule]]
+id       = "node.modules"
+name     = "JavaScript packages (node_modules)"
+category = "projects"
+tier     = 2
+find     = { dir_name = "node_modules", sibling = "package.json" }
+method   = "trash"
+explain  = "Packages downloaded for a JavaScript project."
+rebuild  = "Run `npm install` (or pnpm, yarn or bun) in the project to get them back."
+docs     = "https://docs.npmjs.com/cli/configuring-npm/folders#node-modules"

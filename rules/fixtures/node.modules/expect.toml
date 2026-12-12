@@ -1,0 +1,7 @@
+match = ["home/Projects/web/node_modules"]
+# Nested inside a match; no package.json next to it; inside ~/Library.
+no_match = [
+  "home/Projects/web/node_modules/left-pad/node_modules",
+  "home/Projects/loose/node_modules",
+  "home/Library/tool/node_modules",
+]

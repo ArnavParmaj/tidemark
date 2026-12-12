@@ -54,7 +54,7 @@ Why this stack: the owner wants native look, feel and smoothness on both platfor
 │  ├─ engine/            scan, tree, rules, plan, exec, layout, dupes, platform
 │  ├─ ffi/               UniFFI interface crate (thin; no logic)
 │  └─ cli/               dev-only CLI for tests and debugging (scan, plan --dry-run)
-├─ rules/                *.toml cleanup rules + schema.json + fixtures per rule
+├─ rules/                *.toml cleanup rules + fixtures per rule
 ├─ apps/
 │  ├─ macos/             Xcode project (SwiftUI), imports the generated package
 │  └─ windows/           later (WinUI 3)
@@ -102,7 +102,7 @@ docs     = "https://developer.apple.com/documentation/xcode"
 id       = "node.modules"
 category = "projects"
 tier     = 2
-find     = { dir_name = "node_modules", sibling = "package.json", skip_nested = true }
+find     = { dir_name = "node_modules", sibling = "package.json" }
 method   = "trash"
 explain  = "Packages downloaded for a JavaScript project."
 rebuild  = "Run `npm install` (or pnpm/yarn/bun) in the project to get them back."
@@ -114,7 +114,7 @@ paths    = ["~/.cache/uv"]
 method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 ```
 
-- **Validation**: a JSON Schema in `rules/schema.json`, checked in CI. Extra checks in Rust tests:
+- **Validation**: rules parse into typed Rust structs that reject unknown fields, so the structs are the schema (`core/engine/src/rules.rs`; no separate JSON Schema). A safety lint runs in `cargo test`:
   - Paths must stay under allowed roots (`~`, `/Applications`, `~/Applications`).
   - No bare wildcards at a root (for example `~/Library/*` is rejected).
   - Tier 1 rules may only target cache-like locations.

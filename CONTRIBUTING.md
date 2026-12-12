@@ -55,7 +55,7 @@ Rules live in `rules/*.toml`. Each rule must:
 
 **Write rules yourself.** Do not copy rule lists or code from other cleaners (many are GPL or have other licenses that are incompatible with MIT). Reading them for ideas is fine.
 
-CI checks every rule against the schema and a safety lint (no paths outside allowed roots, no bare wildcards, commands only from the allowlist).
+`cargo test` (run in CI) parses every rule strictly (unknown fields fail), runs a safety lint (allowed roots only, no broad wildcards, tier 1 only for caches, commands only from the allowlist) and checks each rule against its fixture.
 
 ## Safety rules for all code
 

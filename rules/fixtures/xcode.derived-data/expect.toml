@@ -1,0 +1,9 @@
+match = [
+  "home/Library/Developer/Xcode/DerivedData/App-abc",
+  "home/Library/Developer/Xcode/DerivedData/ModuleCache.noindex",
+]
+# The symlink must not be followed; Archives belong to another rule.
+no_match = [
+  "home/Library/Developer/Xcode/DerivedData/Linked",
+  "home/Library/Developer/Xcode/Archives",
+]

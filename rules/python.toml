@@ -1,0 +1,10 @@
+[[rule]]
+id       = "uv.cache"
+name     = "uv package cache"
+category = "caches"
+tier     = 1
+paths    = ["~/.cache/uv"]
+method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
+explain  = "Python packages uv keeps so it can install them again quickly."
+rebuild  = "uv downloads packages again the next time a project needs them."
+docs     = "https://docs.astral.sh/uv/concepts/cache/"

@@ -1,4 +1,4 @@
-//! Tidemark engine: scanning, the size tree, categories and chart layout. Rules and cleanup arrive in later milestones.
+//! Tidemark engine: scanning, the size tree, categories and chart layout. Cleanup rules live in `rules`; executing cleanup arrives later in M3.
 
 #[cfg(not(target_os = "macos"))]
 compile_error!(
@@ -7,6 +7,7 @@ compile_error!(
 
 pub mod category;
 pub mod layout;
+pub mod rules;
 pub mod scan;
 pub mod tree;
 

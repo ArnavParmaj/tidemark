@@ -1,0 +1,2 @@
+match = ["home/.cache/uv"]
+no_match = ["home/.cache/pip"]
