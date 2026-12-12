@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/Firefox",
+]
+no_match = [
+  "home/Library/Application Support/Firefox",
+]

@@ -11,6 +11,12 @@ struct ContentView: View {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: Theme.sidebarWidth, ideal: Theme.sidebarWidth, max: 280)
         } detail: {
+            Group {
+            if model.section == .cleanup {
+                CleanupView()
+            } else if model.section == .history {
+                HistoryView()
+            } else {
             HStack(spacing: 0) {
                 ZStack {
                     if model.focus == nil && model.phase != .scanning {
@@ -24,11 +30,13 @@ struct ContentView: View {
                 Divider()
                 Ledger()
             }
+            }
+            }
             .background(Theme.paper)
             .toolbar {
-                ToolbarItem(placement: .navigation) { if onboarded { Breadcrumbs() } }
+                ToolbarItem(placement: .navigation) { if onboarded && model.section == .map { Breadcrumbs() } }
                 ToolbarItem(placement: .primaryAction) {
-                    if onboarded {
+                    if onboarded && model.section == .map {
                     Picker("View", selection: $model.chartTreemap) {
                         Text("Sunburst").tag(false)
                         Text("Treemap").tag(true)
@@ -61,7 +69,7 @@ struct ContentView: View {
         escMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] e in
             guard e.keyCode == 53, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
                   e.window?.attachedSheet == nil, NSApp.keyWindow?.isSheet != true,
-                  model.focusChain.count > 1 else { return e }
+                  model.section == .map, model.focusChain.count > 1 else { return e }
             model.zoomOut()
             return nil
         }

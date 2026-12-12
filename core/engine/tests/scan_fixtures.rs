@@ -202,6 +202,44 @@ fn never_crosses_into_a_mounted_volume() {
     assert_eq!(rep.skipped_mounts[0].reason, "apfs");
 }
 
+/// Attaches a fresh disk image of `fs` at `mnt`, or `None` where hdiutil is unavailable.
+fn attach(img: &Path, mnt: &Path, fs: &str) -> Option<Mounted> {
+    let ok = |c: &mut Command| c.status().is_ok_and(|s| s.success());
+    (ok(Command::new("hdiutil")
+        .args([
+            "create", "-quiet", "-size", "8m", "-fs", fs, "-volname", "TMTEST",
+        ])
+        .arg(img))
+        && ok(Command::new("hdiutil")
+            .args(["attach", "-quiet", "-nobrowse", "-mountpoint"])
+            .arg(mnt)
+            .arg(img)))
+    .then(|| Mounted(mnt.to_path_buf()))
+}
+
+#[test]
+fn scans_an_exfat_drive() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mnt = tmp.path().join("mnt");
+    fs::create_dir(&mnt).unwrap();
+    let Some(_guard) = attach(&tmp.path().join("x.dmg"), &mnt, "ExFAT") else {
+        eprintln!("skipping: hdiutil could not create or attach a disk image here");
+        return;
+    };
+    fs::create_dir(mnt.join("photos")).unwrap();
+    write(&mnt.join("photos/a.bin"), 1_000_000);
+    write(&mnt.join("b.bin"), 300_000);
+
+    let rep = Scan::new().run(&mnt).unwrap();
+    let t = &rep.tree;
+    let a = t
+        .find(Path::new("photos/a.bin"))
+        .expect("files on exFAT are listed");
+    assert!(t.node(a).alloc >= 1_000_000, "allocated size is read");
+    assert!(t.node(ROOT).total >= 1_300_000);
+    assert!(rep.unreadable.is_empty() && rep.skipped_mounts.is_empty());
+}
+
 #[test]
 fn cancel_and_progress() {
     let tmp = tempfile::tempdir().unwrap();

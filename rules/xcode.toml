@@ -1,0 +1,54 @@
+[[rule]]
+id       = "xcode.derived-data"
+name     = "Xcode build leftovers (DerivedData)"
+category = "developer"
+tier     = 2
+paths    = ["~/Library/Developer/Xcode/DerivedData/*"]
+method   = "trash"
+requires_not_running = ["com.apple.dt.Xcode"]
+explain  = "Temporary build files Xcode creates for every project you open."
+rebuild  = "Xcode recreates them on the next build, which takes longer the first time."
+docs     = "https://developer.apple.com/documentation/xcode/build-system"
+
+[[rule]]
+id       = "xcode.device-support"
+name     = "Xcode device support files"
+category = "developer"
+tier     = 2
+paths    = ["~/Library/Developer/Xcode/{iOS,watchOS,tvOS,visionOS} DeviceSupport/*"]
+method   = "trash"
+requires_not_running = ["com.apple.dt.Xcode"]
+explain  = "Debug symbols Xcode copies from each device and OS version you have connected."
+rebuild  = "Xcode copies them again the next time that device connects, which takes a few minutes."
+
+[[rule]]
+id       = "xcode.previews"
+name     = "Xcode previews and caches"
+category = "developer"
+tier     = 2
+paths    = ["~/Library/Developer/Xcode/UserData/Previews", "~/Library/Caches/com.apple.dt.Xcode"]
+method   = "trash"
+requires_not_running = ["com.apple.dt.Xcode"]
+explain  = "SwiftUI preview builds and Xcode's own caches."
+rebuild  = "Xcode creates them again when you open previews or projects."
+
+[[rule]]
+id       = "xcode.archives"
+name     = "Xcode archives"
+category = "developer"
+tier     = 3
+paths    = ["~/Library/Developer/Xcode/Archives/*"]
+method   = "trash"
+requires_not_running = ["com.apple.dt.Xcode"]
+explain  = "Builds you archived for release. Keep the ones for app versions people still use: they are needed to read crash reports."
+rebuild  = "An archive cannot be rebuilt exactly; you would archive that version again from its source."
+
+[[rule]]
+id       = "cocoapods.cache"
+name     = "CocoaPods cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/CocoaPods"]
+method   = { command = ["pod", "cache", "clean", "--all"], fallback = "trash" }
+explain  = "Libraries CocoaPods downloaded for iOS and Mac projects."
+rebuild  = "CocoaPods downloads them again on the next `pod install`."

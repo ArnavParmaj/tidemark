@@ -120,6 +120,12 @@ No permanent delete option in the app (Decided: Trash + native commands only).
 - For developer data: warn if Xcode, Android Studio, Docker or similar is running.
 - Never follow symlinks out of a rule's root; never cross volumes.
 
+### 4.7 Leftovers (Decided)
+- Whenever something is removed (an app, a simulator runtime, an emulator, a tool's data), the review screen also lists the **leftovers Tidemark can tie to it** and offers to remove them in the same step.
+- Leftovers are **unticked by default** (principle 1) and shown one by one with path and size.
+- Matched by **exact identifiers only**, never by similar names: an app's bundle ID (its Application Support, Caches, Containers, Preferences, Saved Application State, Logs and LaunchAgents entries), the simulators that use a runtime, an emulator's `.ini` file.
+- Same methods and undo as any other item: Trash with restore, or the tool's own command.
+
 ## 5. Data categories and detection rules
 
 Each rule has: `id`, `category`, `tier`, `paths` (globs relative to `~` or absolute), `detect` (conditions such as "contains `package.json` next to it"), `method` (trash or a command), `explain` text, and `rebuild` text. Format and schema are covered in Phase 3.

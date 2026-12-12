@@ -1,0 +1,7 @@
+match = [
+  "home/Library/Developer/Xcode/iOS DeviceSupport/iPhone15,2 17.4",
+  "home/Library/Developer/Xcode/watchOS DeviceSupport/Watch6,1 10.4",
+]
+no_match = [
+  "home/Library/Developer/Xcode/macOS DeviceSupport/14.4",
+]

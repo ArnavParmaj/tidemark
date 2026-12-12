@@ -1,10 +1,16 @@
 //! UniFFI surface of the engine for the Swift app. Kept thin: no logic lives here.
 //! Large data (layouts, listings) will cross as packed bytes; see docs/spikes/02-uniffi-bridge.md.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tidemark_engine::category::{Categories, categorize, user_facing};
+use tidemark_engine::cleanup::{self, PlanItem};
+use tidemark_engine::history::{self, Action};
 use tidemark_engine::layout::{Request, layout};
+use tidemark_engine::rules::{self, Disk, Method, Rule, Simple};
+use tidemark_engine::simulators;
 use tidemark_engine::{Kind, NodeId, ROOT, Report, Scan, Tree};
 
 uniffi::setup_scaffolding!();
@@ -63,10 +69,211 @@ struct Done {
     cats: Categories,
 }
 
+/// Something a cleanup rule found in the last finished scan.
+#[derive(uniffi::Record)]
+pub struct Finding {
+    /// Pass back to `prepare` and `check`.
+    pub id: u32,
+    pub rule_id: String,
+    pub rule_name: String,
+    /// caches, developer, projects, apps or data.
+    pub category: String,
+    pub tier: u8,
+    pub path: String,
+    pub bytes: u64,
+    pub explain: String,
+    pub rebuild: String,
+    /// The tool's own clean command; empty means move to the Trash.
+    pub command: Vec<String>,
+    /// Move to the Trash when the command's tool is not installed.
+    pub fallback_trash: bool,
+    /// Bundle IDs of apps that must be quit first.
+    pub requires_not_running: Vec<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct Simulator {
+    pub rule_id: String,
+    pub name: String,
+    pub bytes: u64,
+    pub last_used: Option<String>,
+    pub command: Vec<String>,
+    pub explain: String,
+    pub rebuild: String,
+    /// Runtimes only: simulators that use it, offered as optional leftovers.
+    pub leftovers: Vec<SimulatorLeftover>,
+}
+
+#[derive(uniffi::Record)]
+pub struct SimulatorLeftover {
+    pub name: String,
+    pub bytes: u64,
+    pub command: Vec<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct Prepared {
+    pub id: u32,
+    /// Why this item can't be planned, if it can't.
+    pub error: Option<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct CommandOutcome {
+    pub ok: bool,
+    /// False if the tool is not installed (fall back to the Trash where the rule allows).
+    pub tool_found: bool,
+    pub tool: String,
+    pub output: String,
+}
+
+#[derive(Default)]
+struct Cleanup {
+    rules: Vec<Rule>,
+    found: Vec<cleanup::Finding>,
+    home: PathBuf,
+    plans: HashMap<u32, PlanItem>,
+}
+
 #[derive(uniffi::Object)]
 pub struct Scanner {
     scan: Mutex<Arc<Scan>>,
     done: Mutex<Option<Done>>,
+    cleanup: Mutex<Cleanup>,
+}
+
+/// Simulator runtimes and unavailable simulators on this Mac, from `xcrun simctl`.
+#[uniffi::export]
+pub fn simulators() -> Vec<Simulator> {
+    simulators::find()
+        .into_iter()
+        .map(|s| {
+            let (explain, rebuild) = if s.rule_id == simulators::RUNTIME_ID {
+                (simulators::RUNTIME_EXPLAIN, simulators::RUNTIME_REBUILD)
+            } else {
+                (
+                    simulators::UNAVAILABLE_EXPLAIN,
+                    simulators::UNAVAILABLE_REBUILD,
+                )
+            };
+            Simulator {
+                rule_id: s.rule_id.into(),
+                name: s.name,
+                bytes: s.bytes,
+                last_used: s.last_used,
+                command: s.command,
+                explain: explain.into(),
+                rebuild: rebuild.into(),
+                leftovers: s
+                    .simulators
+                    .into_iter()
+                    .map(|l| SimulatorLeftover {
+                        name: l.name,
+                        bytes: l.bytes,
+                        command: l.command,
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+#[derive(uniffi::Record)]
+pub struct HistoryEntry {
+    /// Pass to `history_restore`.
+    pub index: u32,
+    /// True for a put-back, false for a clean-up.
+    pub restore: bool,
+    pub time: i64,
+    pub rule_id: String,
+    pub name: String,
+    pub path: String,
+    pub trash_path: String,
+    pub bytes: u64,
+    pub command: String,
+    pub error: String,
+    /// Still in the Trash and not put back yet.
+    pub restorable: bool,
+}
+
+/// Records one clean-up action in the undo log in `dir`; call it right after each item.
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn history_add(
+    dir: String,
+    time: i64,
+    rule_id: String,
+    name: String,
+    path: String,
+    trash_path: String,
+    bytes: u64,
+    command: String,
+    error: String,
+) -> Option<String> {
+    let e = history::Entry {
+        action: Action::Clean,
+        time,
+        rule_id,
+        name,
+        path,
+        trash_path,
+        bytes,
+        command,
+        error,
+    };
+    history::append(dir.as_ref(), &e)
+        .err()
+        .map(|e| e.to_string())
+}
+
+/// The undo log, newest first.
+#[uniffi::export]
+pub fn history_entries(dir: String) -> Vec<HistoryEntry> {
+    let log = history::read(dir.as_ref());
+    let ok = history::restorable(&log);
+    let mut out: Vec<HistoryEntry> = log
+        .into_iter()
+        .enumerate()
+        .map(|(i, e)| HistoryEntry {
+            index: i as u32,
+            restore: e.action == Action::Restore,
+            time: e.time,
+            rule_id: e.rule_id,
+            name: e.name,
+            path: e.path,
+            trash_path: e.trash_path,
+            bytes: e.bytes,
+            command: e.command,
+            error: e.error,
+            restorable: ok.contains(&i),
+        })
+        .collect();
+    out.reverse();
+    out
+}
+
+/// Puts a trashed item back where it was; `None` on success, else why not. Never overwrites.
+#[uniffi::export]
+pub fn history_restore(dir: String, index: u32, now: i64) -> Option<String> {
+    history::restore_entry(dir.as_ref(), index as usize, now).err()
+}
+
+#[uniffi::export]
+pub fn history_clear(dir: String) -> Option<String> {
+    history::clear(dir.as_ref()).err().map(|e| e.to_string())
+}
+
+/// Runs a finding's or simulator's clean command (allowlisted tools only, no shell, 10 min limit).
+/// Blocks: call it off the main thread.
+#[uniffi::export]
+pub fn run_command(command: Vec<String>, home: String) -> CommandOutcome {
+    let r = cleanup::run_command(&command, home.as_ref(), Duration::from_secs(600));
+    CommandOutcome {
+        ok: r.ok,
+        tool_found: r.tool.is_some(),
+        tool: r.tool.map(|t| t.display().to_string()).unwrap_or_default(),
+        output: r.output,
+    }
 }
 
 impl Scanner {
@@ -109,6 +316,7 @@ impl Scanner {
         Arc::new(Scanner {
             scan: Mutex::new(Arc::new(Scan::new())),
             done: Mutex::new(None),
+            cleanup: Mutex::new(Cleanup::default()),
         })
     }
 
@@ -238,6 +446,89 @@ impl Scanner {
     /// Bytes per category (Apps, Developer, Media, Documents, Caches, iCloud, System, Other).
     pub fn category_totals(&self) -> Vec<u64> {
         self.read(|_, c| c.totals.to_vec()).unwrap_or_default()
+    }
+
+    /// What the built-in rules find in the last finished scan, largest first. `home` is the
+    /// user's home folder (a throwaway folder when testing).
+    pub fn findings(&self, home: String) -> Vec<Finding> {
+        let home = PathBuf::from(home);
+        let rules = rules::builtin();
+        let found = {
+            let done = self.done.lock().unwrap();
+            let Some(d) = done.as_ref() else {
+                return Vec::new();
+            };
+            let disk = Disk {
+                tree: &d.report.tree,
+                home: &home,
+                root: "/".as_ref(),
+            };
+            cleanup::findings(&rules, &disk)
+        };
+        let out = found
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let r = &rules[f.rule];
+                let (command, fallback_trash) = match &r.method {
+                    Method::Simple(Simple::Trash) => (Vec::new(), true),
+                    Method::Command(c) => (c.command.clone(), c.fallback == Some(Simple::Trash)),
+                };
+                Finding {
+                    id: i as u32,
+                    rule_id: r.id.clone(),
+                    rule_name: r.name.clone(),
+                    category: format!("{:?}", r.category).to_lowercase(),
+                    tier: r.tier,
+                    path: f.path.display().to_string(),
+                    bytes: f.bytes,
+                    explain: r.explain.clone(),
+                    rebuild: r.rebuild.clone().unwrap_or_default(),
+                    command,
+                    fallback_trash,
+                    requires_not_running: r.requires_not_running.clone(),
+                }
+            })
+            .collect();
+        *self.cleanup.lock().unwrap() = Cleanup {
+            rules,
+            found,
+            home,
+            plans: HashMap::new(),
+        };
+        out
+    }
+
+    /// Records what each item looks like now, for the review screen. Errors say why an item
+    /// can't be cleaned.
+    pub fn prepare(&self, ids: Vec<u32>) -> Vec<Prepared> {
+        let mut c = self.cleanup.lock().unwrap();
+        ids.into_iter()
+            .map(|id| {
+                let result = c
+                    .found
+                    .get(id as usize)
+                    .ok_or("Scan again.".to_string())
+                    .and_then(|f| cleanup::plan(&c.rules[f.rule], &f.path, f.bytes, &c.home));
+                match result {
+                    Ok(p) => {
+                        c.plans.insert(id, p);
+                        Prepared { id, error: None }
+                    }
+                    Err(e) => Prepared { id, error: Some(e) },
+                }
+            })
+            .collect()
+    }
+
+    /// The guards, right before acting on a prepared item: `None` means go ahead.
+    /// `running` holds the bundle IDs of apps open now.
+    pub fn check(&self, id: u32, running: Vec<String>) -> Option<String> {
+        let c = self.cleanup.lock().unwrap();
+        match c.plans.get(&id) {
+            Some(p) => cleanup::check(p, &running).err(),
+            None => Some("Not reviewed.".into()),
+        }
     }
 }
 

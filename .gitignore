@@ -17,3 +17,5 @@ spikes/sparkle/sparklespike
 /apps/macos/Tidemark.xcodeproj/
 /apps/macos/Config/Local.xcconfig
 /apps/macos/build/
+# Rule fixtures mimic real folders (DerivedData, node_modules, …); keep all of them.
+!/rules/fixtures/**

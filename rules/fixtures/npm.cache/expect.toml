@@ -1,0 +1,6 @@
+match = [
+  "home/.npm/_cacache",
+]
+no_match = [
+  "home/.npm/_logs",
+]

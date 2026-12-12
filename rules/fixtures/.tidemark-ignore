@@ -1,0 +1,2 @@
+Tidemark skips folders that hold a file named .tidemark-ignore.
+These are test fixtures that look like real caches and projects; never offer them for cleanup.

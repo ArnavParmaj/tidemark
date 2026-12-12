@@ -12,7 +12,7 @@ Status: **decided by the owner on 2026-12-11**. Mockup v1 was rejected as too ge
 | Motion | **Expressive but purposeful**: interruptible springs, a sunburst↔treemap morph, zooming into segments, numbers that count up, cards that lift on hover. Reduce Motion is respected. |
 | Scan screen | A **live, growing sunburst**: rings appear as folders are measured, with a large counter of space found. |
 | Depth | **Layered glass and a lit chart**: glass cards with soft shadows over a subtle background; chart segments with gentle gradients, highlights, and a lift and glow on hover. |
-| Sound and haptics | **Subtle, at key moments only**: a sound when a scan or clean-up finishes, and a trackpad tick when zooming snaps. Can be turned off. |
+| Sound and haptics | **Subtle, at key moments only**: a sound when a scan or clean-up finishes, and a trackpad tick when zooming snaps or the pointer moves onto another segment of the chart (any ring, at most one tick per 60 ms). Sounds can be turned off; haptics have a strength setting: Off, Light (macOS's firmest public tick), Medium and Strong (trackpad motor pulses 5 and 6 through the private MultitouchSupport framework, picked by feel; falls back to the public tick). |
 | Categories in M2 | A simple built-in **path map**: Apps, Developer, Media, Documents, Caches, iCloud, System, Other. The M3 rules refine it later. |
 | Default scan | The **whole Mac** (Data volume), plus "Scan a folder…" for a single folder or an external drive. |
 | Typography | **SF Pro** for text and **SF Pro Rounded** for large numbers. |

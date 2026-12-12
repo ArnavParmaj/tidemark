@@ -1,0 +1,10 @@
+[[rule]]
+id       = "homebrew.cache"
+name     = "Homebrew downloads"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/Homebrew"]
+method   = { command = ["brew", "cleanup", "--prune=all"], fallback = "trash" }
+explain  = "Installers Homebrew downloaded. Its clean command also removes old versions of packages you have since upgraded."
+rebuild  = "Homebrew downloads installers again when it needs them."
+docs     = "https://docs.brew.sh/FAQ#how-do-i-uninstall-old-versions-of-a-formula"

@@ -54,7 +54,7 @@ Why this stack: the owner wants native look, feel and smoothness on both platfor
 │  ├─ engine/            scan, tree, rules, plan, exec, layout, dupes, platform
 │  ├─ ffi/               UniFFI interface crate (thin; no logic)
 │  └─ cli/               dev-only CLI for tests and debugging (scan, plan --dry-run)
-├─ rules/                *.toml cleanup rules + schema.json + fixtures per rule
+├─ rules/                *.toml cleanup rules + fixtures per rule
 ├─ apps/
 │  ├─ macos/             Xcode project (SwiftUI), imports the generated package
 │  └─ windows/           later (WinUI 3)
@@ -67,11 +67,11 @@ The CLI is a development tool only (the spec lists a public CLI as "later"). It 
 
 ## 4. Scanner engine (Rust)
 
-- **Root**: `/System/Volumes/Data` for a whole-disk scan, or any folder the user picks. Paths are shown in their user-facing form (`/Users/…`, not `/System/Volumes/Data/Users/…`).
+- **Root**: `/System/Volumes/Data` for a whole-disk scan, or any folder the user picks. The root's volume must be local: APFS, HFS+, or exFAT, FAT or NTFS (common on external drives). Network shares are refused, since walking them file by file is very slow. Paths are shown in their user-facing form (`/Users/…`, not `/System/Volumes/Data/Users/…`).
 - **Walk**: a work-stealing pool (for example with `rayon` or a crossbeam deque), one directory per task. Each worker reads entries with `getattrlistbulk` and requests name, type, `ATTR_FILE_ALLOCSIZE`, link count, inode, device, flags (dataless) and modification date. `fts` is used as a fallback and as the oracle in tests.
 - **Guards**:
   - Never cross a device: compare `st_dev` against the root.
-  - `statfs` on each mount point: skip non-APFS/HFS filesystems, read-only mounts, `devicefs`/FSKit, `autofs`, and network volumes.
+  - `statfs` on each mount point: never enter another volume (any mount point inside the root is skipped and labelled with its filesystem), so a scanned drive stays one filesystem throughout.
   - Never follow symlinks.
   - Skip the sealed system volume and SIP paths.
   - On permission denied, record the folder as "not visible (needs Full Disk Access)" rather than failing.
@@ -102,7 +102,7 @@ docs     = "https://developer.apple.com/documentation/xcode"
 id       = "node.modules"
 category = "projects"
 tier     = 2
-find     = { dir_name = "node_modules", sibling = "package.json", skip_nested = true }
+find     = { dir_names = ["node_modules"], sibling = ["package.json"] }
 method   = "trash"
 explain  = "Packages downloaded for a JavaScript project."
 rebuild  = "Run `npm install` (or pnpm/yarn/bun) in the project to get them back."
@@ -114,7 +114,7 @@ paths    = ["~/.cache/uv"]
 method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 ```
 
-- **Validation**: a JSON Schema in `rules/schema.json`, checked in CI. Extra checks in Rust tests:
+- **Validation**: rules parse into typed Rust structs that reject unknown fields, so the structs are the schema (`core/engine/src/rules.rs`; no separate JSON Schema). A safety lint runs in `cargo test`:
   - Paths must stay under allowed roots (`~`, `/Applications`, `~/Applications`).
   - No bare wildcards at a root (for example `~/Library/*` is rejected).
   - Tier 1 rules may only target cache-like locations.
@@ -122,6 +122,7 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - **Fixtures**: each rule ships a small fixture tree under `rules/fixtures/<id>/` with what must match and what must not. CI runs every rule against its fixtures.
 - **Matching**: rules compile into a path-prefix index plus `find` matchers evaluated during the scan, so there is no second pass over the disk.
 - **App leftovers** are a built-in matcher (exact bundle ID paths), not TOML, because they depend on the installed apps.
+- **Simulators** are a built-in matcher too (`core/engine/src/simulators.rs`): runtimes sit on separate APFS volumes and unavailable simulators can't be told apart by path, so both come from `xcrun simctl … -j`, each with its exact `xcrun simctl … delete` command.
 
 ## 6. Cleanup: plan, execute, undo
 

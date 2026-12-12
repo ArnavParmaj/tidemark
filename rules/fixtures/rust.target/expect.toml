@@ -1,0 +1,7 @@
+match = [
+  "home/Code/tool/target",
+]
+no_match = [
+  "home/Code/tool/target/debug/build/dep/target",
+  "home/Code/site/target",
+]

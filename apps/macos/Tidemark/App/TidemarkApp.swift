@@ -40,12 +40,22 @@ struct TidemarkApp: App {
 
 struct SettingsView: View {
     @AppStorage(Feedback.key) private var feedback = true
+    @AppStorage(Feedback.hapticKey) private var haptics = Feedback.hapticStrength
     @AppStorage("onboarded") private var onboarded = true
 
     var body: some View {
         Form {
-            Toggle("Sounds and haptics", isOn: $feedback)
-            Text("A sound when a scan finishes, and a trackpad tick when you zoom.")
+            Toggle("Sounds", isOn: $feedback)
+            Text("A sound when a scan finishes.")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("Trackpad haptics", selection: $haptics) {
+                Text("Off").tag(0)
+                Text("Light").tag(1)
+                Text("Medium").tag(2)
+                Text("Strong").tag(3)
+            }
+            .onChange(of: haptics) { _, s in Feedback.tick(strength: s) } // feel it while choosing
+            Text("A tick when you move across the chart's main segments or zoom. Felt only on a Force Touch trackpad.")
                 .font(.caption).foregroundStyle(.secondary)
             Button("Show Welcome Again") { onboarded = false }
         }

@@ -1,4 +1,5 @@
-//! Parallel directory scanner for APFS/HFS+ volumes on macOS.
+//! Parallel directory scanner for local macOS volumes: APFS and HFS+ disks, and exFAT, FAT and
+//! NTFS external drives.
 //!
 //! - Reads each directory with `getattrlistbulk` (many entries per syscall).
 //! - Never follows symlinks, never opens files, never crosses into another volume.
@@ -72,6 +73,8 @@ pub struct Scan {
 struct Ctx<'a> {
     scan: &'a Scan,
     root_dev: i32,
+    /// The scan never leaves the root's volume, so every folder has this filesystem.
+    root_fs: String,
     tree: Arc<Mutex<Tree>>,
     inodes: Mutex<HashSet<(i32, u64)>>,
     mounts: HashMap<Vec<u8>, String>,
@@ -112,7 +115,7 @@ impl Scan {
         Some(f(&tree))
     }
 
-    /// Scans `root` (must be a directory on an APFS or HFS+ volume). Blocks until done or cancelled.
+    /// Scans `root` (a directory on a local volume, see [`SCANNABLE`]). Blocks until done or cancelled.
     pub fn run(&self, root: &Path) -> io::Result<Report> {
         let start = Instant::now();
         let root = std::fs::canonicalize(root)?;
@@ -121,7 +124,7 @@ impl Scan {
         let (st, fstype) = fstat_and_type(fd);
         unsafe { libc::close(fd) };
         let st = st?;
-        if !matches!(fstype.as_str(), "apfs" | "hfs") {
+        if !SCANNABLE.contains(&fstype.as_str()) {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 format!("unsupported filesystem: {fstype}"),
@@ -131,6 +134,7 @@ impl Scan {
         let ctx = Ctx {
             scan: self,
             root_dev: st.st_dev,
+            root_fs: fstype,
             tree: Arc::new(Mutex::new(Tree::new(
                 root.clone(),
                 st.st_blocks as u64 * 512,
@@ -184,6 +188,10 @@ fn open_dir(path: &CStr) -> io::Result<i32> {
         Ok(fd)
     }
 }
+
+/// Local filesystems the scanner reads. Network shares (smbfs, nfs) are left out: walking them
+/// file by file is very slow. exFAT, FAT (msdos) and NTFS are common on external drives.
+const SCANNABLE: &[&str] = &["apfs", "hfs", "exfat", "msdos", "ntfs"];
 
 fn fstat_and_type(fd: i32) -> (io::Result<libc::stat>, String) {
     let mut st: libc::stat = unsafe { std::mem::zeroed() };
@@ -261,9 +269,7 @@ fn scan_dir(ctx: &Ctx, path: Vec<u8>, id: NodeId) {
     };
     // Second guard: even if the parent listing missed a mount point, never read another device.
     let (st, fstype) = fstat_and_type(fd);
-    if st.map(|s| s.st_dev != ctx.root_dev).unwrap_or(true)
-        || !matches!(fstype.as_str(), "apfs" | "hfs")
-    {
+    if st.map(|s| s.st_dev != ctx.root_dev).unwrap_or(true) || fstype != ctx.root_fs {
         unsafe { libc::close(fd) };
         ctx.tree.lock().unwrap().set_flag(id, flags::MOUNT_SKIPPED);
         ctx.skipped.lock().unwrap().push(Skipped {

@@ -1,0 +1,23 @@
+[[rule]]
+id       = "gradle.cache"
+name     = "Gradle cache"
+category = "caches"
+tier     = 1
+paths    = ["~/.gradle/caches"]
+method   = "trash"
+requires_not_running = ["com.google.android.studio"]
+explain  = "Libraries and build results Gradle keeps for Android and Java projects."
+rebuild  = "Gradle downloads and rebuilds them on the next build, which takes longer the first time."
+docs     = "https://docs.gradle.org/current/userguide/directory_layout.html"
+
+[[rule]]
+id       = "gradle.project"
+name     = "Gradle project build folders"
+category = "projects"
+tier     = 2
+find     = { dir_names = [".gradle", "build"], sibling = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+method   = "trash"
+requires_not_running = ["com.google.android.studio"]
+explain  = "Build output and per-project caches Gradle creates."
+rebuild  = "Gradle creates them again on the next build."
+docs     = "https://docs.gradle.org/current/userguide/directory_layout.html"

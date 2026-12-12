@@ -1,0 +1,9 @@
+[[rule]]
+id       = "unity.library"
+name     = "Unity project caches"
+category = "projects"
+tier     = 2
+find     = { dir_names = ["Library", "Temp"], sibling = ["ProjectSettings/ProjectVersion.txt"] }
+method   = "trash"
+explain  = "Imported assets and temporary files Unity creates for a project."
+rebuild  = "Unity reimports the assets when you next open the project, which can take a long time."

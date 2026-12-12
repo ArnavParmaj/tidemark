@@ -634,7 +634,10 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "rayon",
+ "serde",
+ "serde_json",
  "tempfile",
+ "toml",
 ]
 
 [[package]]

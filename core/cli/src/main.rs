@@ -1,6 +1,7 @@
 //! Developer CLI for the Tidemark engine. Not shipped to users.
 //!
 //! tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du] [--layout]
+//! tidemark-dev rules <rules-dir>   (lists what each rule matches in your home folder; read-only)
 
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
@@ -65,8 +66,67 @@ fn arg<T: std::str::FromStr>(args: &[String], flag: &str, default: T) -> T {
         .unwrap_or(default)
 }
 
+/// Read-only: scans the home folder, then lists what every rule finds in that scan.
+fn rules(dir: &str) -> ExitCode {
+    use tidemark_engine::cleanup::findings;
+    use tidemark_engine::rules::{Disk, lint, load_dir};
+    let rules = match load_dir(std::path::Path::new(dir)) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for e in lint(&rules) {
+        eprintln!("lint: {e}");
+    }
+    let home = std::path::PathBuf::from(std::env::var("HOME").expect("HOME"));
+    let report = match Scan::new().run(&home) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("scan failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let disk = Disk {
+        tree: &report.tree,
+        home: &home,
+        root: std::path::Path::new("/"),
+    };
+    let found = findings(&rules, &disk);
+    for (i, r) in rules.iter().enumerate() {
+        let mine: Vec<_> = found.iter().filter(|f| f.rule == i).collect();
+        let bytes: u64 = mine.iter().map(|f| f.bytes).sum();
+        println!(
+            "{:>10}  {:>4} items  tier {}  {}",
+            human(bytes),
+            mine.len(),
+            r.tier,
+            r.id
+        );
+        for f in mine.iter().take(3) {
+            println!("{:>30}{}", "", f.path.display());
+        }
+    }
+    for s in tidemark_engine::simulators::find() {
+        println!(
+            "{:>10}  tier {}  {}  {}  (simulators: {}, last used {})",
+            human(s.bytes),
+            tidemark_engine::simulators::TIER,
+            s.rule_id,
+            s.name,
+            s.devices,
+            s.last_used.as_deref().unwrap_or("unknown")
+        );
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("rules") && args.len() == 3 {
+        return rules(&args[2]);
+    }
     if args.get(1).map(String::as_str) != Some("scan") || args.len() < 3 {
         eprintln!(
             "usage: tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du] [--layout]"

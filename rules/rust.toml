@@ -1,0 +1,10 @@
+[[rule]]
+id       = "rust.target"
+name     = "Rust build output (target)"
+category = "projects"
+tier     = 2
+find     = { dir_names = ["target"], sibling = ["Cargo.toml"] }
+method   = "trash"
+explain  = "Compiled code Cargo creates when you build a Rust project."
+rebuild  = "Cargo rebuilds it on the next `cargo build`, which takes longer the first time."
+docs     = "https://doc.rust-lang.org/cargo/reference/build-cache.html"

@@ -1,0 +1,13 @@
+match = ["home/Projects/web/node_modules"]
+# Nested inside a match; no package.json next to it; inside ~/Library, a hidden tool folder in ~,
+# ~/Applications or an app bundle (editor extensions and Electron apps ship node_modules);
+# under a folder with a .tidemark-ignore file.
+no_match = [
+  "home/Projects/web/node_modules/left-pad/node_modules",
+  "home/Projects/loose/node_modules",
+  "home/Library/tool/node_modules",
+  "home/.vscode/extensions/prettier/node_modules",
+  "home/Applications/Chat.app/Contents/Resources/app/node_modules",
+  "home/Projects/Tool.app/node_modules",
+  "home/Projects/kept/node_modules",
+]

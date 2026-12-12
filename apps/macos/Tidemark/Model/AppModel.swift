@@ -25,7 +25,7 @@ struct ScanStats: Equatable {
 @MainActor @Observable
 final class AppModel {
     enum Phase: Equatable { case idle, scanning, done, failed(String) }
-    enum Target: Equatable {
+    enum Target: Hashable {
         case disk
         case folder(URL)
         var path: String {
@@ -36,7 +36,13 @@ final class AppModel {
         }
     }
 
-    private let scanner = Scanner()
+    private var scanner: Scanner
+    /// Finished scans of other locations, so switching back shows them without scanning again.
+    /// shortcut: kept in memory until quit (about 80 MB per million files); drop the oldest if
+    /// people scan many large drives in one session.
+    private var kept: [Target: Kept] = [:]
+    private struct Kept { let scanner: Scanner; let stats: ScanStats; let lastScan: Date?; let categoryTotals: [UInt64] }
+    let cleanup: CleanupModel
     private var poll: Timer?
 
     var phase: Phase = .idle
@@ -57,6 +63,8 @@ final class AppModel {
     var chartAspect: Double = 1.4
     var chartTreemap = false
     var ledgerTab: LedgerTab = .folders
+    var section: Section = .map
+    enum Section: Hashable { case map, cleanup, history }
     enum LedgerTab: Hashable { case folders, categories }
 
     var focus: NodeInfo? { focusChain.last }
@@ -71,7 +79,13 @@ final class AppModel {
         return capacityUsed > scanned ? capacityUsed - scanned : 0
     }
 
-    init() { refreshCapacity() }
+    init() {
+        let first = Scanner()
+        scanner = first
+        cleanup = CleanupModel(scanner: first)
+        refreshCapacity()
+        if cleanup.testHome { startScan(.folder(URL(fileURLWithPath: cleanup.home))) }
+    }
 
     func refreshCapacity() {
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
@@ -84,17 +98,50 @@ final class AppModel {
 
     // MARK: Scanning
 
-    /// Shows a location. Scans it only if it isn't the one already on screen.
+    /// Folders and drives scanned this session, for the sidebar.
+    var scannedFolders: [URL] {
+        let all = kept.keys.map { $0 } + [target]
+        return Set(all.compactMap { if case .folder(let u) = $0 { u } else { nil } }).sorted { $0.path < $1.path }
+    }
+
+    /// Shows a location. Scans it only the first time; "Scan Again" scans it again.
     func open(_ target: Target) {
-        if target == self.target, phase == .done {
+        section = .map
+        if target == self.target, phase == .done || phase == .scanning {
             if focusChain.count > 1 { zoomOut(to: 0) }
+            return
+        }
+        if phase != .scanning, let k = kept.removeValue(forKey: target) {
+            stash()
+            self.target = target
+            scanner = k.scanner
+            cleanup.scanner = k.scanner
+            stats = k.stats
+            lastScan = k.lastScan
+            categoryTotals = k.categoryTotals
+            phase = .done
+            refreshCapacity()
+            if let root = node(0) { focusChain = [root] }
+            reload(.none)
+            cleanup.refresh()
             return
         }
         startScan(target)
     }
 
+    /// Keeps the finished scan on screen for later, before another location replaces it.
+    private func stash() {
+        guard phase == .done else { return }
+        kept[target] = Kept(scanner: scanner, stats: stats, lastScan: lastScan, categoryTotals: categoryTotals)
+    }
+
     func startScan(_ target: Target) {
+        section = .map
         guard phase != .scanning else { return }
+        if target != self.target { stash() }
+        kept[target] = nil
+        scanner = Scanner()
+        cleanup.scanner = scanner
         self.target = target
         refreshCapacity()
         phase = .scanning
@@ -131,7 +178,8 @@ final class AppModel {
             if let root = node(0) { focusChain = [root] }
             categoryTotals = scanner.categoryTotals()
             reload(.live)
-            Feedback.scanFinished()
+            cleanup.refresh()
+            Feedback.finished()
         case .failed(let message):
             poll?.invalidate()
             phase = .failed(message)
@@ -235,7 +283,7 @@ final class AppModel {
         panel.canChooseFiles = false
         panel.prompt = "Scan"
         panel.message = "Choose a folder or a drive to scan."
-        if panel.runModal() == .OK, let url = panel.url { startScan(.folder(url)) }
+        if panel.runModal() == .OK, let url = panel.url { open(.folder(url)) }
     }
 }
 

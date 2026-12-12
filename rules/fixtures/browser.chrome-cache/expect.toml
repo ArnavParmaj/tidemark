@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/Google/Chrome",
+]
+no_match = [
+  "home/Library/Application Support/Google/Chrome",
+]

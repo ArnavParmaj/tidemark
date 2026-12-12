@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Locations: the disk and any folder or drive scanned. Future tools get their own group later.
+/// Locations: the disk and any folder or drive scanned. Tools: Clean Up.
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     @State private var hasAccess = FullDiskAccess.granted
@@ -19,15 +19,30 @@ struct Sidebar: View {
             LocationRow(icon: "internaldrive", title: "Macintosh HD",
                         subtitle: "\(Bytes.text(model.capacityFree)) free of \(Bytes.text(model.capacityTotal))",
                         meter: Double(model.capacityUsed) / Double(max(1, model.capacityTotal)),
-                        selected: model.isWholeDisk) {
+                        selected: model.isWholeDisk && model.section == .map) {
                 model.open(.disk)
             }
-            if case .folder(let url) = model.target {
-                LocationRow(icon: "folder", title: url.lastPathComponent, subtitle: url.deletingLastPathComponent().path(percentEncoded: false),
-                            meter: nil, selected: true) {}
+            ForEach(model.scannedFolders, id: \.self) { url in
+                LocationRow(icon: url.path.hasPrefix("/Volumes/") && url.pathComponents.count == 3 ? "externaldrive" : "folder",
+                            title: url.lastPathComponent, subtitle: url.deletingLastPathComponent().path(percentEncoded: false),
+                            meter: nil, selected: model.target == .folder(url) && model.section == .map) {
+                    model.open(.folder(url))
+                }
             }
             LocationRow(icon: "folder.badge.plus", title: "Scan a Folder…", subtitle: "or an external drive", meter: nil, selected: false) {
                 model.pickFolder()
+            }
+
+            Text("TOOLS").font(Theme.sans(10.5, .semibold)).tracking(0.8).foregroundStyle(Theme.ink3)
+                .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 8)
+            LocationRow(icon: "sparkles", title: "Clean Up",
+                        subtitle: model.phase == .done ? "\(Bytes.text(model.cleanup.foundBytes)) found" : "after a scan",
+                        meter: nil, selected: model.section == .cleanup) {
+                model.section = .cleanup
+            }
+            LocationRow(icon: "clock.arrow.circlepath", title: "History", subtitle: "put back from the Trash",
+                        meter: nil, selected: model.section == .history) {
+                model.section = .history
             }
 
             Spacer()
@@ -46,7 +61,10 @@ struct Sidebar: View {
             HStack {
                 Text("Last scan")
                 Spacer()
-                Text(model.lastScan.map { $0.formatted(.relative(presentation: .named)) } ?? "never").font(Theme.mono(11))
+                // Redrawn every 30 s; a relative date is only worked out when the view draws.
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text(model.lastScan.map { $0.formatted(.relative(presentation: .named)) } ?? "never").font(Theme.mono(11))
+                }
             }
             .font(Theme.sans(11)).foregroundStyle(Theme.ink3).padding(.horizontal, 4).padding(.bottom, 10)
             Button {

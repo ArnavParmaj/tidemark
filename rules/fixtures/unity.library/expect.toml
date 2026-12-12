@@ -1,0 +1,8 @@
+match = [
+  "home/Games/Maze/Library",
+  "home/Games/Maze/Temp",
+]
+no_match = [
+  "home/Games/Maze/Assets",
+  "home/Games/Notes/Library",
+]
