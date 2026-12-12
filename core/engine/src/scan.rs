@@ -18,8 +18,8 @@ use std::ffi::{CStr, CString};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const SF_DATALESS: u32 = 0x4000_0000;
@@ -65,12 +65,14 @@ pub struct Scan {
     current: Mutex<Vec<u8>>,
     cancel: AtomicBool,
     threads: usize,
+    /// The tree being built, readable while the scan runs.
+    live: Mutex<Option<Arc<Mutex<Tree>>>>,
 }
 
 struct Ctx<'a> {
     scan: &'a Scan,
     root_dev: i32,
-    tree: Mutex<Tree>,
+    tree: Arc<Mutex<Tree>>,
     inodes: Mutex<HashSet<(i32, u64)>>,
     mounts: HashMap<Vec<u8>, String>,
     skipped: Mutex<Vec<Skipped>>,
@@ -103,6 +105,13 @@ impl Scan {
         }
     }
 
+    /// Runs `f` on the tree of the scan in progress (running totals). `None` when no scan runs.
+    pub fn with_live_tree<R>(&self, f: impl FnOnce(&Tree) -> R) -> Option<R> {
+        let live = self.live.lock().unwrap();
+        let tree = live.as_ref()?.lock().unwrap();
+        Some(f(&tree))
+    }
+
     /// Scans `root` (must be a directory on an APFS or HFS+ volume). Blocks until done or cancelled.
     pub fn run(&self, root: &Path) -> io::Result<Report> {
         let start = Instant::now();
@@ -122,11 +131,11 @@ impl Scan {
         let ctx = Ctx {
             scan: self,
             root_dev: st.st_dev,
-            tree: Mutex::new(Tree::new(
+            tree: Arc::new(Mutex::new(Tree::new(
                 root.clone(),
                 st.st_blocks as u64 * 512,
                 st.st_mtime,
-            )),
+            ))),
             inodes: Mutex::new(HashSet::new()),
             mounts: mount_table(),
             skipped: Mutex::new(Vec::new()),
@@ -137,9 +146,16 @@ impl Scan {
             .thread_name(|i| format!("tidemark-scan-{i}"))
             .build()
             .map_err(io::Error::other)?;
+        *self.live.lock().unwrap() = Some(ctx.tree.clone());
         pool.install(|| scan_dir(&ctx, croot.into_bytes(), ROOT));
 
-        let mut tree = ctx.tree.into_inner().unwrap();
+        // Readers only touch the tree while holding `live`, so after this no other reference remains.
+        self.live.lock().unwrap().take();
+        let mut tree = Arc::try_unwrap(ctx.tree)
+            .ok()
+            .expect("live tree still shared")
+            .into_inner()
+            .unwrap();
         tree.compute_totals();
         let mut skipped_mounts = ctx.skipped.into_inner().unwrap();
         skipped_mounts.sort_by(|a, b| a.path.cmp(&b.path));

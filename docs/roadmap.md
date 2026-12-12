@@ -25,10 +25,10 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 **Done.** Home folder (1.43 M files) in 6.6 s; totals match `du -x` exactly on static folders; tree uses about 88 bytes per item. A thin UniFFI `Scanner` (start, progress, cancel) is ready for M2.
 
 ## M2: Mac app shell and visualizer
-- [ ] Xcode project, XCFramework build script, Swift 6 strict concurrency
-- [ ] Onboarding: unsigned-app guide, Full Disk Access flow, reduced mode
-- [ ] Overview with the category breakdown (Swift Charts)
-- [ ] Treemap and sunburst (layout in Rust, Canvas rendering), zoom, morph, hover, Reduce Motion, VoiceOver list
+- [x] Xcode project, XCFramework build script, Swift 6 strict concurrency
+- [x] Onboarding: Full Disk Access flow, reduced mode (the unsigned-app guide moved to the README, DMG and release notes in 0.1; see design.md)
+- [x] Overview with the category breakdown (Swift Charts)
+- [x] Treemap and sunburst (layout in Rust, Canvas rendering), zoom, morph, hover, Reduce Motion, VoiceOver list
 
 ## M3: Rules and safe cleanup
 - [ ] TOML rule loader, schema, safety lint, fixtures in CI
