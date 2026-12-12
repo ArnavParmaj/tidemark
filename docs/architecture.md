@@ -67,11 +67,11 @@ The CLI is a development tool only (the spec lists a public CLI as "later"). It 
 
 ## 4. Scanner engine (Rust)
 
-- **Root**: `/System/Volumes/Data` for a whole-disk scan, or any folder the user picks. Paths are shown in their user-facing form (`/Users/…`, not `/System/Volumes/Data/Users/…`).
+- **Root**: `/System/Volumes/Data` for a whole-disk scan, or any folder the user picks. The root's volume must be local: APFS, HFS+, or exFAT, FAT or NTFS (common on external drives). Network shares are refused, since walking them file by file is very slow. Paths are shown in their user-facing form (`/Users/…`, not `/System/Volumes/Data/Users/…`).
 - **Walk**: a work-stealing pool (for example with `rayon` or a crossbeam deque), one directory per task. Each worker reads entries with `getattrlistbulk` and requests name, type, `ATTR_FILE_ALLOCSIZE`, link count, inode, device, flags (dataless) and modification date. `fts` is used as a fallback and as the oracle in tests.
 - **Guards**:
   - Never cross a device: compare `st_dev` against the root.
-  - `statfs` on each mount point: skip non-APFS/HFS filesystems, read-only mounts, `devicefs`/FSKit, `autofs`, and network volumes.
+  - `statfs` on each mount point: never enter another volume (any mount point inside the root is skipped and labelled with its filesystem), so a scanned drive stays one filesystem throughout.
   - Never follow symlinks.
   - Skip the sealed system volume and SIP paths.
   - On permission denied, record the folder as "not visible (needs Full Disk Access)" rather than failing.
