@@ -5,6 +5,7 @@ compile_error!(
     "tidemark-engine currently supports macOS only (Windows support is planned after the Mac MVP)"
 );
 
+pub mod apps;
 pub mod category;
 pub mod cleanup;
 pub mod history;

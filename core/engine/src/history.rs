@@ -39,6 +39,9 @@ pub struct Entry {
     /// Empty on success, else why it failed.
     #[serde(default)]
     pub error: String,
+    /// Moved with the administrator prompt (a root-owned app); putting it back needs it too.
+    #[serde(default)]
+    pub admin: bool,
 }
 
 /// Appends one entry and flushes it before returning, so a crash halfway through a clean-up
@@ -131,12 +134,24 @@ pub fn restore(trash_path: &Path, original: &Path) -> Result<(), String> {
 
 /// Puts back the item of entry `index` and logs the restore (also a failed one).
 pub fn restore_entry(dir: &Path, index: usize, now: i64) -> Result<(), String> {
+    record_restore(dir, index, now, |e| {
+        restore(Path::new(&e.trash_path), Path::new(&e.path))
+    })
+}
+
+/// Logs a put-back of entry `index` done by `put_back` (the app does it for admin items).
+pub fn record_restore(
+    dir: &Path,
+    index: usize,
+    now: i64,
+    put_back: impl FnOnce(&Entry) -> Result<(), String>,
+) -> Result<(), String> {
     let log = read(dir);
     let e = log.get(index).ok_or("History changed; open it again.")?;
     if !restorable(&log).contains(&index) {
         return Err("It is no longer in the Trash, or was already put back.".into());
     }
-    let result = restore(Path::new(&e.trash_path), Path::new(&e.path));
+    let result = put_back(e);
     let entry = Entry {
         action: Action::Restore,
         time: now,
@@ -168,6 +183,7 @@ mod tests {
             bytes: 10,
             command: String::new(),
             error: String::new(),
+            admin: false,
         }
     }
 
