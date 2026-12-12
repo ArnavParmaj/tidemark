@@ -17,6 +17,8 @@ pub struct SimItem {
     pub devices: u32,
     /// Run without a shell.
     pub command: Vec<String>,
+    /// Runtimes only: the simulators that use it, offered as optional leftovers (spec 4.7).
+    pub simulators: Vec<SimItem>,
 }
 
 pub const TIER: u8 = 2;
@@ -25,6 +27,10 @@ pub const RUNTIME_ID: &str = "xcode.simulator-runtime";
 pub const RUNTIME_EXPLAIN: &str =
     "A simulator system (for example iOS 27) that Xcode downloaded to run simulators.";
 pub const RUNTIME_REBUILD: &str = "Xcode offers to download it again when a project or simulator needs it (often 7 to 10 GB). Simulators that use it stop working until then.";
+
+pub const SIMULATOR_ID: &str = "xcode.simulator";
+pub const SIMULATOR_EXPLAIN: &str =
+    "A simulator set up with this system, with the apps and data installed on it.";
 
 pub const UNAVAILABLE_ID: &str = "xcode.unavailable-simulator";
 pub const UNAVAILABLE_EXPLAIN: &str =
@@ -82,10 +88,23 @@ pub fn parse(runtimes_json: &str, devices_json: &str) -> Result<Vec<SimItem>, St
         serde_json::from_str(devices_json).map_err(|e| format!("device list: {e}"))?;
     let mut out = Vec::new();
     for r in runtimes.into_values().filter(|r| r.deletable) {
-        let used_by = devices
+        let sims: Vec<SimItem> = devices
             .devices
             .get(&r.runtime_identifier)
-            .map_or(0, |d| d.len() as u32);
+            .into_iter()
+            .flatten()
+            .map(|d| SimItem {
+                rule_id: SIMULATOR_ID,
+                name: d.name.clone(),
+                bytes: d.data_path_size,
+                last_used: d.last_used_at.clone(),
+                devices: 0,
+                command: ["xcrun", "simctl", "delete", &d.udid]
+                    .map(String::from)
+                    .to_vec(),
+                simulators: Vec::new(),
+            })
+            .collect();
         out.push(SimItem {
             rule_id: RUNTIME_ID,
             name: format!(
@@ -96,10 +115,11 @@ pub fn parse(runtimes_json: &str, devices_json: &str) -> Result<Vec<SimItem>, St
             ),
             bytes: r.size_bytes,
             last_used: r.last_used_at,
-            devices: used_by,
+            devices: sims.len() as u32,
             command: ["xcrun", "simctl", "runtime", "delete", &r.identifier]
                 .map(String::from)
                 .to_vec(),
+            simulators: sims,
         });
     }
     for d in devices
@@ -117,6 +137,7 @@ pub fn parse(runtimes_json: &str, devices_json: &str) -> Result<Vec<SimItem>, St
             command: ["xcrun", "simctl", "delete", &d.udid]
                 .map(String::from)
                 .to_vec(),
+            simulators: Vec::new(),
         });
     }
     out.sort_by(|a, b| b.bytes.cmp(&a.bytes).then(a.name.cmp(&b.name)));
@@ -187,6 +208,21 @@ mod tests {
             ["iOS 27.0 (24A434)", "tvOS 26.0 (22A3354)", "iPhone 15"]
         );
         assert_eq!(items[0].devices, 2);
+        let sims: Vec<&str> = items[0]
+            .simulators
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(sims, ["iPhone 18 Pro", "iPad Air"]);
+        assert_eq!(
+            items[0].simulators[0].command,
+            [
+                "xcrun",
+                "simctl",
+                "delete",
+                "B3E7239F-FDD0-4076-9E23-DDCB661F0743"
+            ]
+        );
         assert_eq!(items[0].bytes, 8067000161);
         assert_eq!(
             items[0].command,

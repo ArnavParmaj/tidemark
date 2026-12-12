@@ -66,9 +66,10 @@ fn arg<T: std::str::FromStr>(args: &[String], flag: &str, default: T) -> T {
         .unwrap_or(default)
 }
 
-/// Read-only: what every rule matches on this Mac, with sizes from `du`.
+/// Read-only: scans the home folder, then lists what every rule finds in that scan.
 fn rules(dir: &str) -> ExitCode {
-    use tidemark_engine::rules::{Roots, lint, load_dir, matches};
+    use tidemark_engine::cleanup::findings;
+    use tidemark_engine::rules::{Disk, lint, load_dir};
     let rules = match load_dir(std::path::Path::new(dir)) {
         Ok(r) => r,
         Err(e) => {
@@ -79,33 +80,32 @@ fn rules(dir: &str) -> ExitCode {
     for e in lint(&rules) {
         eprintln!("lint: {e}");
     }
-    let home = std::env::var("HOME").expect("HOME");
-    let roots = Roots {
-        home: std::path::Path::new(&home),
+    let home = std::path::PathBuf::from(std::env::var("HOME").expect("HOME"));
+    let report = match Scan::new().run(&home) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("scan failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let disk = Disk {
+        tree: &report.tree,
+        home: &home,
         root: std::path::Path::new("/"),
     };
-    for r in &rules {
-        let found = matches(r, &roots);
-        let kb: u64 = found
-            .iter()
-            .filter_map(|p| Command::new("du").arg("-sk").arg(p).output().ok())
-            .filter_map(|o| {
-                String::from_utf8_lossy(&o.stdout)
-                    .split_whitespace()
-                    .next()?
-                    .parse::<u64>()
-                    .ok()
-            })
-            .sum();
+    let found = findings(&rules, &disk);
+    for (i, r) in rules.iter().enumerate() {
+        let mine: Vec<_> = found.iter().filter(|f| f.rule == i).collect();
+        let bytes: u64 = mine.iter().map(|f| f.bytes).sum();
         println!(
             "{:>10}  {:>4} items  tier {}  {}",
-            human(kb * 1024),
-            found.len(),
+            human(bytes),
+            mine.len(),
             r.tier,
             r.id
         );
-        for p in found.iter().take(3) {
-            println!("{:>30}{}", "", p.display());
+        for f in mine.iter().take(3) {
+            println!("{:>30}{}", "", f.path.display());
         }
     }
     for s in tidemark_engine::simulators::find() {

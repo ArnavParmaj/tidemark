@@ -6,6 +6,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::category::user_facing;
+use crate::tree::{Kind, NodeId, ROOT, Tree};
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
@@ -88,6 +91,37 @@ pub fn parse(toml_text: &str) -> Result<Vec<Rule>, String> {
     toml::from_str::<File>(toml_text)
         .map(|f| f.rule)
         .map_err(|e| e.to_string())
+}
+
+/// The rules shipped inside the app, compiled in at build time (no downloads).
+const BUILTIN: &[(&str, &str)] = &[
+    ("android.toml", include_str!("../../../rules/android.toml")),
+    (
+        "browsers.toml",
+        include_str!("../../../rules/browsers.toml"),
+    ),
+    ("gradle.toml", include_str!("../../../rules/gradle.toml")),
+    (
+        "homebrew.toml",
+        include_str!("../../../rules/homebrew.toml"),
+    ),
+    ("node.toml", include_str!("../../../rules/node.toml")),
+    ("python.toml", include_str!("../../../rules/python.toml")),
+    ("rust.toml", include_str!("../../../rules/rust.toml")),
+    ("unity.toml", include_str!("../../../rules/unity.toml")),
+    ("xcode.toml", include_str!("../../../rules/xcode.toml")),
+];
+
+/// Every built-in rule. A test checks this list against the files in `rules/`.
+pub fn builtin() -> Vec<Rule> {
+    BUILTIN
+        .iter()
+        .flat_map(|(file, text)| parse(text).unwrap_or_else(|e| panic!("rules/{file}: {e}")))
+        .collect()
+}
+
+pub fn builtin_files() -> Vec<&'static str> {
+    BUILTIN.iter().map(|(f, _)| *f).collect()
 }
 
 /// Loads every `*.toml` file in `dir` (not recursive), sorted by file name.
@@ -255,30 +289,65 @@ pub fn expand_braces(p: &str) -> Vec<String> {
 
 // MARK: Matching
 
-/// Where `~` and `/` point. Tests use a fixture folder for both.
-pub struct Roots<'a> {
+/// A scan tree plus where `~` and `/` point. Tests point all three at a fixture folder.
+pub struct Disk<'a> {
+    pub tree: &'a Tree,
     pub home: &'a Path,
     pub root: &'a Path,
 }
 
-/// Existing items the rule targets, sorted. Never follows symlinks: a symlink is not matched
-/// and not descended into (fail closed).
-pub fn matches(rule: &Rule, roots: &Roots) -> Vec<PathBuf> {
-    let mut out = Vec::new();
+impl Disk<'_> {
+    /// The scanned folder as the user sees it (`/` for the whole data volume).
+    fn base(&self) -> PathBuf {
+        PathBuf::from(user_facing(self.tree.root_path()))
+    }
+
+    /// The tree node for a user-facing path, if the scan covered it.
+    pub fn node(&self, p: &Path) -> Option<NodeId> {
+        self.tree.find(p.strip_prefix(self.base()).ok()?)
+    }
+
+    pub fn path(&self, id: NodeId) -> PathBuf {
+        PathBuf::from(user_facing(&self.tree.path(id)))
+    }
+}
+
+/// Items the rule targets inside the scanned area, sorted by path. `paths` rules are resolved on
+/// disk (a few lstat calls); `find` rules walk the scan tree. Symlinks are never matched or
+/// followed (fail closed).
+pub fn matches(rule: &Rule, disk: &Disk) -> Vec<(PathBuf, NodeId)> {
+    let mut paths = Vec::new();
     for p in &rule.paths {
         for e in expand_braces(p) {
             let (base, rest) = match e.strip_prefix("~/") {
-                Some(r) => (roots.home.to_path_buf(), r.to_string()),
+                Some(r) => (disk.home.to_path_buf(), r.to_string()),
                 None => (
-                    roots.root.to_path_buf(),
+                    disk.root.to_path_buf(),
                     e.trim_start_matches('/').to_string(),
                 ),
             };
-            glob(&base, &rest.split('/').collect::<Vec<_>>(), &mut out);
+            glob(&base, &rest.split('/').collect::<Vec<_>>(), &mut paths);
         }
     }
+    let mut out: Vec<(PathBuf, NodeId)> = paths
+        .into_iter()
+        .filter_map(|p| disk.node(&p).map(|id| (p, id)))
+        .collect();
     if let Some(f) = &rule.find {
-        find(roots.home, f, true, &mut out);
+        let mut ids = Vec::new();
+        if let Some(home) = disk.node(disk.home) {
+            find(disk.tree, home, f, true, &mut ids);
+        } else if let Ok(rel) = disk.base().strip_prefix(disk.home) {
+            // A folder inside ~ was scanned: walk it unless it sits in a skipped top folder.
+            let first = rel
+                .components()
+                .next()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned());
+            if first.is_none_or(|n| !skip_in_home(&n)) {
+                find(disk.tree, ROOT, f, false, &mut ids);
+            }
+        }
+        out.extend(ids.into_iter().map(|id| (disk.path(id), id)));
     }
     out.sort();
     out.dedup();
@@ -344,30 +413,37 @@ fn wildcard(pattern: &str, name: &str) -> bool {
     true
 }
 
-fn find(dir: &Path, f: &Find, top: bool, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for e in entries.filter_map(|e| e.ok()) {
-        let p = e.path();
-        let name = e.file_name();
-        let name = name.to_string_lossy();
-        let skip_top =
-            top && (name == "Library" || name == "Applications" || name.starts_with('.'));
-        if !real_dir(&p)
-            || skip_top
+/// Folders directly in `~` that `find` never enters: system and app data, and hidden tool and
+/// editor folders (`~/.vscode/extensions` ships `node_modules`).
+fn skip_in_home(name: &str) -> bool {
+    name == "Library" || name == "Applications" || name.starts_with('.')
+}
+
+/// A node at `rel` (a `/`-separated relative path) below `from`, if the scan saw it.
+fn below(t: &Tree, from: NodeId, rel: &str) -> Option<NodeId> {
+    rel.split('/')
+        .try_fold(from, |cur, seg| t.children(cur).find(|&c| t.name(c) == seg))
+}
+
+fn find(t: &Tree, dir: NodeId, f: &Find, top: bool, out: &mut Vec<NodeId>) {
+    for c in t.children(dir) {
+        if t.node(c).kind != Kind::Dir {
+            continue;
+        }
+        let name = t.name(c).to_string_lossy();
+        if (top && skip_in_home(&name))
             || name.ends_with(".app")
-            || p.join(".tidemark-ignore").exists()
+            || below(t, c, ".tidemark-ignore").is_some()
         {
             continue;
         }
-        let hit = f.dir_names.iter().any(|n| e.file_name() == n.as_str())
-            && (f.sibling.is_empty() || f.sibling.iter().any(|s| dir.join(s).exists()))
-            && f.inside.as_ref().is_none_or(|s| p.join(s).exists());
+        let hit = f.dir_names.iter().any(|n| *n == name)
+            && (f.sibling.is_empty() || f.sibling.iter().any(|s| below(t, dir, s).is_some()))
+            && f.inside.as_ref().is_none_or(|s| below(t, c, s).is_some());
         if hit {
-            out.push(p);
+            out.push(c);
         } else {
-            find(&p, f, false, out);
+            find(t, c, f, false, out);
         }
     }
 }
