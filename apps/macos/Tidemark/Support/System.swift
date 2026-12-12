@@ -1,20 +1,42 @@
 import AppKit
 import Quartz
 
-/// Sound and haptics at key moments only; both follow the "Sounds and haptics" setting.
+/// Sound and trackpad haptics at key moments only, each with its own setting.
 @MainActor
 enum Feedback {
     static let key = "feedbackEnabled"
     static var enabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
+    /// 0 off, 1 light, 2 medium, 3 strong. macOS has no intensity control, only three patterns
+    /// that feel progressively firmer. Defaults to light, or off if sounds and haptics were off.
+    static let hapticKey = "hapticStrength"
+    static var hapticStrength: Int { UserDefaults.standard.object(forKey: hapticKey) as? Int ?? (enabled ? 1 : 0) }
+    private static var lastTick = Date.distantPast
 
     static func scanFinished() {
         guard enabled else { return }
         NSSound(named: "Glass")?.play()
     }
 
-    static func zoomSnap() {
-        guard enabled else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    static func zoomSnap() { tick() }
+
+    /// Moving onto another main segment. Only felt while a finger is on the trackpad.
+    static func segmentHover() {
+        // Sweeping fast across many slices would buzz; one tick per 40 ms at most.
+        guard Date().timeIntervalSince(lastTick) > 0.04 else { return }
+        tick()
+    }
+
+    static func tick(strength: Int = hapticStrength) {
+        let pattern: NSHapticFeedbackManager.FeedbackPattern
+        switch strength {
+        case 1: pattern = .alignment
+        case 2: pattern = .generic
+        case 3: pattern = .levelChange
+        default: return
+        }
+        lastTick = Date()
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
     }
 }
 
