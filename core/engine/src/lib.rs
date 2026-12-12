@@ -9,6 +9,7 @@ pub mod category;
 pub mod layout;
 pub mod rules;
 pub mod scan;
+pub mod simulators;
 pub mod tree;
 
 pub use scan::{ProgressSnapshot, Report, Scan, Skipped};

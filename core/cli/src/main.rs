@@ -108,6 +108,17 @@ fn rules(dir: &str) -> ExitCode {
             println!("{:>30}{}", "", p.display());
         }
     }
+    for s in tidemark_engine::simulators::find() {
+        println!(
+            "{:>10}  tier {}  {}  {}  (simulators: {}, last used {})",
+            human(s.bytes),
+            tidemark_engine::simulators::TIER,
+            s.rule_id,
+            s.name,
+            s.devices,
+            s.last_used.as_deref().unwrap_or("unknown")
+        );
+    }
     ExitCode::SUCCESS
 }
 

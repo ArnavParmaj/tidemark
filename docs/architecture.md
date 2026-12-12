@@ -122,6 +122,7 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - **Fixtures**: each rule ships a small fixture tree under `rules/fixtures/<id>/` with what must match and what must not. CI runs every rule against its fixtures.
 - **Matching**: rules compile into a path-prefix index plus `find` matchers evaluated during the scan, so there is no second pass over the disk.
 - **App leftovers** are a built-in matcher (exact bundle ID paths), not TOML, because they depend on the installed apps.
+- **Simulators** are a built-in matcher too (`core/engine/src/simulators.rs`): runtimes sit on separate APFS volumes and unavailable simulators can't be told apart by path, so both come from `xcrun simctl … -j`, each with its exact `xcrun simctl … delete` command.
 
 ## 6. Cleanup: plan, execute, undo
 

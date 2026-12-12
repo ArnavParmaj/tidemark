@@ -32,7 +32,7 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 
 ## M3: Rules and safe cleanup
 - [x] TOML rule loader, schema, safety lint, fixtures in CI
-- [ ] Initial rules: caches (tier 1), Xcode/simulators, Android, project folders (tier 2)
+- [x] Initial rules: caches (tier 1), Xcode/simulators, Android, project folders (tier 2)
 - [ ] Plan → review screen → guards → Trash/commands → result summary
 - [ ] Undo log, History screen, restore
 
