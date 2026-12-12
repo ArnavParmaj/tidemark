@@ -43,6 +43,7 @@ struct ContentView: View {
         }
         .navigationTitle("")
         .frame(minWidth: 1000, minHeight: 640)
+        .accessibilityHidden(!onboarded)
         .overlay {
             if !onboarded {
                 Onboarding { onboarded = true }

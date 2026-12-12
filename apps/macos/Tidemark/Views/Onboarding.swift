@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Full-window welcome in three steps; text on the left, a live illustration on the right.
@@ -162,7 +163,7 @@ struct Onboarding: View {
             }
             .padding(.vertical, 14).padding(.horizontal, 4)
             .contentShape(Rectangle())
-            .overlay(alignment: .top) { Divider() }
+            .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 1) }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(wholeDisk == disk ? .isSelected : [])
@@ -242,7 +243,8 @@ struct SettingsIllustration: View {
             icon.frame(width: 24, height: 24)
             Text(name).font(.system(size: 13))
             Spacer()
-            Toggle("", isOn: .constant(value)).toggleStyle(.switch).labelsHidden().controlSize(.small).allowsHitTesting(false)
+            Capsule().fill(value ? Theme.accent : Color.secondary.opacity(0.3)).frame(width: 26, height: 15)
+                .overlay(alignment: value ? .trailing : .leading) { Circle().fill(.white).padding(2) }
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: value)

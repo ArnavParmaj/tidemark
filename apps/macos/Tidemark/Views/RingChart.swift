@@ -48,6 +48,8 @@ struct RingChart: View {
         .onAppear { sync() }
         .onChange(of: model.layoutVersion) { sync() }
         .onChange(of: model.chartTreemap) { _, t in state.setMode(t) }
+        // A paused TimelineView keeps its last frame; wake it so the highlight is drawn.
+        .onChange(of: model.highlightedCategory) { state.animating = true }
         .onAppear {
             // The context menu is an AppKit menu, so hide the hover card on the click that opens it.
             guard rightClickMonitor == nil else { return }

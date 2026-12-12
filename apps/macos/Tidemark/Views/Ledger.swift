@@ -191,6 +191,7 @@ struct LedgerRow: View {
             }
         }
         .padding(.vertical, 6)
+        .accessibilityElement(children: .combine) // one VoiceOver stop per row
         .listRowSeparator(.visible)
         .listRowSeparatorTint(Theme.line2)
     }

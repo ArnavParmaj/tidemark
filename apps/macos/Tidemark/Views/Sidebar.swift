@@ -3,6 +3,7 @@ import SwiftUI
 /// Locations: the disk and any folder or drive scanned. Future tools get their own group later.
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
+    @State private var hasAccess = FullDiskAccess.granted
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -30,6 +31,17 @@ struct Sidebar: View {
             }
 
             Spacer()
+            if !hasAccess {
+                // Reduced mode: the app works, but folders only Full Disk Access unlocks show as locked.
+                VStack(alignment: .leading, spacing: 5) {
+                    Label("Limited access", systemImage: "lock.fill").font(Theme.sans(12, .semibold)).foregroundStyle(Theme.ink)
+                    Text("Mail, Messages, Safari and some app data show as locked.")
+                        .font(Theme.sans(11)).foregroundStyle(Theme.ink2)
+                    Button("Turn On Full Disk Access…") { FullDiskAccess.openSettings() }
+                        .buttonStyle(.link).font(Theme.sans(11, .medium))
+                }
+                .padding(.horizontal, 4).padding(.bottom, 12)
+            }
             Divider().padding(.bottom, 10)
             HStack {
                 Text("Last scan")
@@ -50,6 +62,9 @@ struct Sidebar: View {
         .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 12)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.rail.opacity(0.6))
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            hasAccess = FullDiskAccess.granted
+        }
     }
 }
 

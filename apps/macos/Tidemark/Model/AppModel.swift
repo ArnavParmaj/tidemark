@@ -138,10 +138,27 @@ final class AppModel {
         }
     }
 
+    private var liveBusy = false
+
+    /// Live ring during a scan. The engine call walks the whole growing tree, so it runs off the
+    /// main thread, and a tick is skipped while the previous one is still running.
     private func reloadLive() {
-        guard phase == .scanning else { return }
-        if let root = node(0) { focusChain = [root] }
-        reload(.live)
+        guard phase == .scanning, !liveBusy else { return }
+        liveBusy = true
+        let scanner = scanner, aspect = chartAspect, free = isWholeDisk ? capacityFree : 0, hidden = hiddenBytes
+        Task.detached {
+            let root = scanner.node(id: 0)
+            let data = scanner.layout(root: 0, rings: 4, minFraction: 0.002, aspect: aspect, free: free, hidden: hidden)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                liveBusy = false
+                guard phase == .scanning, let root = named(root) else { return }
+                focusChain = [root]
+                shapes = Segment.decode(data)
+                transition = .live
+                layoutVersion += 1
+            }
+        }
     }
 
     // MARK: Navigation
