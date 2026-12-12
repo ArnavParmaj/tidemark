@@ -124,7 +124,9 @@ final class AppsModel {
         let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
         Task {
             let found = await Task.detached {
-                let appPaths = test ? AppsModel.listApps(in: dirs).map(\.path) : AppsModel.spotlightApps()
+                // Spotlight may not have indexed every app, so the app folders always count too.
+                let listed = AppsModel.listApps(in: dirs).map(\.path)
+                let appPaths = test ? listed : Array(Set(listed + AppsModel.spotlightApps()))
                 let ids = AppsModel.bundleIDs(inside: appPaths) + running
                 return appOrphans(home: home, installed: ids)
             }.value
@@ -155,8 +157,14 @@ final class AppsModel {
         for app in apps {
             if let id = Bundle(path: app)?.bundleIdentifier { ids.append(id) }
             guard let e = FileManager.default.enumerator(atPath: app + "/Contents") else { continue }
-            for case let rel as String in e where kinds.contains((rel as NSString).pathExtension) {
-                if let id = Bundle(path: app + "/Contents/" + rel)?.bundleIdentifier { ids.append(id) }
+            for case let rel as String in e {
+                let ext = (rel as NSString).pathExtension
+                // Images and translations hold no bundles; skipping them makes this several times faster.
+                if (rel as NSString).lastPathComponent == "Resources" || ext == "lproj" {
+                    e.skipDescendants()
+                } else if kinds.contains(ext), let id = Bundle(path: app + "/Contents/" + rel)?.bundleIdentifier {
+                    ids.append(id)
+                }
             }
         }
         return ids

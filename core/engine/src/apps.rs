@@ -107,8 +107,10 @@ fn looks_like_id(s: &str) -> bool {
 
 /// Bundle IDs in `~/Library` that belong to no installed app, with their leftovers. `installed`
 /// must hold every app on the Mac and every bundle nested in one (extensions, helpers, XPC
-/// services), lowercased: their data uses their own IDs. Apple's IDs are never offered, nor are
-/// group containers (named by group, not by app).
+/// services), lowercased: their data uses their own IDs.
+///
+/// Deliberately conservative: missing a real orphan costs a few megabytes, offering live data
+/// can break an app. See [`may_be_orphan`].
 pub fn orphans(home: &Path, installed: &HashSet<String>) -> Vec<(String, Vec<Leftover>)> {
     let lib = home.join("Library");
     let mut ids: HashSet<String> = HashSet::new();
@@ -128,13 +130,7 @@ pub fn orphans(home: &Path, installed: &HashSet<String>) -> Vec<(String, Vec<Lef
     collect("Preferences", ".plist");
     let mut out: Vec<(String, Vec<Leftover>)> = ids
         .into_iter()
-        .filter(|id| looks_like_id(id))
-        .filter(|id| {
-            let l = id.to_lowercase();
-            !l.starts_with("com.apple.")
-                && l != "io.github.arnavparmaj.tidemark"
-                && !installed.contains(&l)
-        })
+        .filter(|id| looks_like_id(id) && may_be_orphan(&id.to_lowercase(), installed))
         .map(|id| {
             let found = leftovers(home, &id, None)
                 .into_iter()
@@ -146,6 +142,41 @@ pub fn orphans(home: &Path, installed: &HashSet<String>) -> Vec<(String, Vec<Lef
         .collect();
     out.sort_by(|a, b| a.0.cmp(&b.0));
     out
+}
+
+/// Never offered as an orphan:
+/// - Apple's data, shared groups and team-scoped IDs (`group.…`, `systemgroup.…`, `ABCDE12345.…`):
+///   named by group or team, not by one app.
+/// - IDs related to an installed one by whole parts (`<id>.ShipIt`, `<id>.binarycookies`, an
+///   extension of it, or its parent).
+/// - Anything from a vendor with an installed app (same first two parts, e.g. `com.microsoft`):
+///   vendors share data between their apps.
+/// - Tidemark itself, and system or tool data (printing, Swift, Python, Sparkle).
+fn may_be_orphan(id: &str, installed: &HashSet<String>) -> bool {
+    const NEVER: &[&str] = &[
+        "org.cups.",
+        "org.swift.",
+        "org.python.",
+        "org.sparkle-project.",
+        "io.github.arnavparmaj.tidemark",
+    ];
+    let first = id.split('.').next().unwrap_or("");
+    // `id` is lowercased: a team ID is ten letters and digits, with at least one digit.
+    let team = first.len() == 10
+        && first.chars().all(|c| c.is_ascii_alphanumeric())
+        && first.chars().any(|c| c.is_ascii_digit());
+    let vendor = |s: &str| s.splitn(3, '.').take(2).collect::<Vec<_>>().join(".");
+    let related = |a: &str, b: &str| {
+        a == b || a.starts_with(&format!("{b}.")) || b.starts_with(&format!("{a}."))
+    };
+    !(id.contains("com.apple.")
+        || id.starts_with("group.")
+        || id.starts_with("systemgroup.")
+        || team
+        || NEVER.iter().any(|n| id.starts_with(n))
+        || installed
+            .iter()
+            .any(|i| related(id, i) || vendor(i) == vendor(id)))
 }
 
 /// Bytes allocated on disk by `path` and everything in it. Never follows links or leaves the
@@ -304,11 +335,8 @@ mod tests {
             .into_iter()
             .map(|(id, l)| (id, l.len()))
             .collect();
-        // com.example.apple has only Application Support; com.gone.tool has three leftovers.
-        assert_eq!(
-            got,
-            [("com.example.apple".into(), 1), ("com.gone.tool".into(), 3)]
-        );
+        // com.example.apple shares a vendor with an installed app, so it is not offered.
+        assert_eq!(got, [("com.gone.tool".into(), 3)]);
     }
 
     #[test]
@@ -326,5 +354,47 @@ mod tests {
             [(PathBuf::from("/Applications/Cork.app"), "cork".to_string())]
         );
         assert!(brew_casks("not json").is_empty());
+    }
+
+    #[test]
+    fn orphan_filter_on_real_world_names() {
+        // Seen on a real Mac: only the first group may be offered.
+        let installed: HashSet<String> = [
+            "com.anthropic.claudefordesktop",
+            "com.microsoft.word",
+            "wallspace.app",
+            "com.colliderli.iina",
+            "com.pixelmatorteam.pixelmator.x",
+        ]
+        .map(String::from)
+        .into();
+        let ok = |id: &str| may_be_orphan(&id.to_lowercase(), &installed);
+        for id in [
+            "com.mattel163.unoarcade",
+            "dev.pantafive.fader",
+            "com.lemon.lvoverseas",
+        ] {
+            assert!(ok(id), "{id} should be offered");
+        }
+        for id in [
+            "243LU875E5.groups.com.apple.podcasts",
+            "4R6749AYRE.com.pixelmator",
+            "UBF8T346G9.group.com.microsoft.shared",
+            "group.net.whatsapp.WhatsApp.shared",
+            "systemgroup.com.apple.icloud.searchpartyd.sharedsettings",
+            "group.com.apple.notes",
+            "com.anthropic.claudefordesktop.ShipIt",
+            "wallspace.app.binarycookies",
+            "com.microsoft.office",
+            "com.microsoft.OneDrive.FinderSync",
+            "com.colliderli.iina.OpenInIINA",
+            "com.pixelmatorteam.pixelmator.touch.x.photo",
+            "org.cups.PrintingPrefs",
+            "org.swift.swiftpm",
+            "org.sparkle-project.DownloaderService",
+            "io.github.arnavparmaj.tidemark",
+        ] {
+            assert!(!ok(id), "{id} must never be offered");
+        }
     }
 }
