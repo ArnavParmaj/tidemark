@@ -41,7 +41,8 @@ pub enum RuleCategory {
 
 /// Folders found anywhere under the user's own folders. Skipped: `~/Library`, `~/Applications`,
 /// hidden folders directly in `~` (tool and editor data such as `~/.vscode/extensions`, `~/.nvm`)
-/// and app bundles. Nested matches inside a matched folder are never listed separately.
+/// app bundles and any folder holding a `.tidemark-ignore` file (Tidemark's own test fixtures
+/// use one). Nested matches inside a matched folder are never listed separately.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Find {
@@ -353,7 +354,11 @@ fn find(dir: &Path, f: &Find, top: bool, out: &mut Vec<PathBuf>) {
         let name = name.to_string_lossy();
         let skip_top =
             top && (name == "Library" || name == "Applications" || name.starts_with('.'));
-        if !real_dir(&p) || skip_top || name.ends_with(".app") {
+        if !real_dir(&p)
+            || skip_top
+            || name.ends_with(".app")
+            || p.join(".tidemark-ignore").exists()
+        {
             continue;
         }
         let hit = f.dir_names.iter().any(|n| e.file_name() == n.as_str())
