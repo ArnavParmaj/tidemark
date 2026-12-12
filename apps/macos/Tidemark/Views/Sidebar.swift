@@ -46,7 +46,10 @@ struct Sidebar: View {
             HStack {
                 Text("Last scan")
                 Spacer()
-                Text(model.lastScan.map { $0.formatted(.relative(presentation: .named)) } ?? "never").font(Theme.mono(11))
+                // Redrawn every 30 s; a relative date is only worked out when the view draws.
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text(model.lastScan.map { $0.formatted(.relative(presentation: .named)) } ?? "never").font(Theme.mono(11))
+                }
             }
             .font(Theme.sans(11)).foregroundStyle(Theme.ink3).padding(.horizontal, 4).padding(.bottom, 10)
             Button {
