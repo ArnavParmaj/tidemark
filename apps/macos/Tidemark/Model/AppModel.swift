@@ -64,7 +64,7 @@ final class AppModel {
     var chartTreemap = false
     var ledgerTab: LedgerTab = .folders
     var section: Section = .map
-    enum Section: Hashable { case map, cleanup }
+    enum Section: Hashable { case map, cleanup, history }
     enum LedgerTab: Hashable { case folders, categories }
 
     var focus: NodeInfo? { focusChain.last }

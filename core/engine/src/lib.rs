@@ -7,6 +7,7 @@ compile_error!(
 
 pub mod category;
 pub mod cleanup;
+pub mod history;
 pub mod layout;
 pub mod rules;
 pub mod scan;

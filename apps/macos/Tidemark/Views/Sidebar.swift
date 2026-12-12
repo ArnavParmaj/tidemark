@@ -40,6 +40,10 @@ struct Sidebar: View {
                         meter: nil, selected: model.section == .cleanup) {
                 model.section = .cleanup
             }
+            LocationRow(icon: "clock.arrow.circlepath", title: "History", subtitle: "put back from the Trash",
+                        meter: nil, selected: model.section == .history) {
+                model.section = .history
+            }
 
             Spacer()
             if !hasAccess {

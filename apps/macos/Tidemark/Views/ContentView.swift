@@ -14,6 +14,8 @@ struct ContentView: View {
             Group {
             if model.section == .cleanup {
                 CleanupView()
+            } else if model.section == .history {
+                HistoryView()
             } else {
             HStack(spacing: 0) {
                 ZStack {

@@ -142,7 +142,13 @@ final class CleanupModel {
             var results: [CleanOutcome] = []
             for (n, item) in items.enumerated() {
                 current = "\(n + 1) of \(items.count): \(item.title)"
-                results.append(await clean(item))
+                let o = await clean(item)
+                results.append(o)
+                // Each item is logged before the next one moves; without a log there is no undo, so stop.
+                if let e = record(o) {
+                    results += items[(n + 1)...].map { fail($0, "Not started: the history could not be saved (\(e)).") }
+                    break
+                }
             }
             outcomes = results
             running = false
@@ -181,6 +187,32 @@ final class CleanupModel {
         } catch {
             return fail(item, error.localizedDescription)
         }
+    }
+
+    // MARK: History
+
+    /// The undo log; a test home keeps its own.
+    var historyDir: String { home + "/Library/Application Support/Tidemark/history" }
+    var history: [HistoryEntry] = []
+
+    func loadHistory() { history = historyEntries(dir: historyDir) }
+
+    /// Puts an item back from the Trash; returns why not, if it couldn't.
+    func putBack(_ e: HistoryEntry) -> String? {
+        let error = historyRestore(dir: historyDir, index: e.index, now: Int64(Date().timeIntervalSince1970))
+        loadHistory()
+        return error
+    }
+
+    func clearHistory() {
+        if let e = historyClear(dir: historyDir) { NSLog("Tidemark: clear history failed: %@", e) }
+        loadHistory()
+    }
+
+    private func record(_ o: CleanOutcome) -> String? {
+        historyAdd(dir: historyDir, time: Int64(Date().timeIntervalSince1970), ruleId: o.item.ruleID, name: o.item.title,
+                   path: o.item.path ?? "", trashPath: o.trashURL?.path ?? "", bytes: o.item.bytes,
+                   command: o.trashURL == nil ? o.item.command.joined(separator: " ") : "", error: o.error ?? "")
     }
 
     private func fail(_ item: CleanItem, _ why: String) -> CleanOutcome {

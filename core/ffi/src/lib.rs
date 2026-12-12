@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tidemark_engine::category::{Categories, categorize, user_facing};
 use tidemark_engine::cleanup::{self, PlanItem};
+use tidemark_engine::history::{self, Action};
 use tidemark_engine::layout::{Request, layout};
 use tidemark_engine::rules::{self, Disk, Method, Rule, Simple};
 use tidemark_engine::simulators;
@@ -175,6 +176,91 @@ pub fn simulators() -> Vec<Simulator> {
             }
         })
         .collect()
+}
+
+#[derive(uniffi::Record)]
+pub struct HistoryEntry {
+    /// Pass to `history_restore`.
+    pub index: u32,
+    /// True for a put-back, false for a clean-up.
+    pub restore: bool,
+    pub time: i64,
+    pub rule_id: String,
+    pub name: String,
+    pub path: String,
+    pub trash_path: String,
+    pub bytes: u64,
+    pub command: String,
+    pub error: String,
+    /// Still in the Trash and not put back yet.
+    pub restorable: bool,
+}
+
+/// Records one clean-up action in the undo log in `dir`; call it right after each item.
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn history_add(
+    dir: String,
+    time: i64,
+    rule_id: String,
+    name: String,
+    path: String,
+    trash_path: String,
+    bytes: u64,
+    command: String,
+    error: String,
+) -> Option<String> {
+    let e = history::Entry {
+        action: Action::Clean,
+        time,
+        rule_id,
+        name,
+        path,
+        trash_path,
+        bytes,
+        command,
+        error,
+    };
+    history::append(dir.as_ref(), &e)
+        .err()
+        .map(|e| e.to_string())
+}
+
+/// The undo log, newest first.
+#[uniffi::export]
+pub fn history_entries(dir: String) -> Vec<HistoryEntry> {
+    let log = history::read(dir.as_ref());
+    let ok = history::restorable(&log);
+    let mut out: Vec<HistoryEntry> = log
+        .into_iter()
+        .enumerate()
+        .map(|(i, e)| HistoryEntry {
+            index: i as u32,
+            restore: e.action == Action::Restore,
+            time: e.time,
+            rule_id: e.rule_id,
+            name: e.name,
+            path: e.path,
+            trash_path: e.trash_path,
+            bytes: e.bytes,
+            command: e.command,
+            error: e.error,
+            restorable: ok.contains(&i),
+        })
+        .collect();
+    out.reverse();
+    out
+}
+
+/// Puts a trashed item back where it was; `None` on success, else why not. Never overwrites.
+#[uniffi::export]
+pub fn history_restore(dir: String, index: u32, now: i64) -> Option<String> {
+    history::restore_entry(dir.as_ref(), index as usize, now).err()
+}
+
+#[uniffi::export]
+pub fn history_clear(dir: String) -> Option<String> {
+    history::clear(dir.as_ref()).err().map(|e| e.to_string())
 }
 
 /// Runs a finding's or simulator's clean command (allowlisted tools only, no shell, 10 min limit).
