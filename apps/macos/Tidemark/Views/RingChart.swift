@@ -35,8 +35,7 @@ struct RingChart: View {
                     hoverPoint = p
                     let hit = hitTest(p)
                     if hit?.key != hovered?.key {
-                        // Inner two rings only, so thin outer slices don't buzz.
-                        if let hit, hit.depth <= 2 { Feedback.segmentHover() }
+                        if hit != nil { Feedback.segmentHover() }
                         hovered = hit
                         state.setLift(hit?.kind == .node ? hit?.key : nil)
                     }
