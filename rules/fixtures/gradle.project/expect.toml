@@ -1,0 +1,8 @@
+match = [
+  "home/Code/app/.gradle",
+  "home/Code/app/build",
+  "home/Code/lib/build",
+]
+no_match = [
+  "home/Code/docs/build",
+]

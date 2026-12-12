@@ -1,0 +1,6 @@
+match = [
+  "home/.gradle/caches",
+]
+no_match = [
+  "home/.gradle/wrapper",
+]

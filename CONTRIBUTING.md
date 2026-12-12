@@ -51,6 +51,7 @@ Rules live in `rules/*.toml`. Each rule must:
 3. Explain in plain language **what it is** (`explain`) and **how to get it back** (`rebuild`).
 4. Prefer the tool's own clean command when one exists (for example `uv cache clean`).
 5. Include a fixture under `rules/fixtures/<id>/` showing what must match and what must not.
+   Then check it on a real Mac (read-only; nothing is changed): `cargo run --release -p tidemark-dev -- rules ../rules` from `core/`.
 6. Cite where the path comes from (official docs, the tool's source or a reproducible test) in the PR.
 
 **Write rules yourself.** Do not copy rule lists or code from other cleaners (many are GPL or have other licenses that are incompatible with MIT). Reading them for ideas is fine.

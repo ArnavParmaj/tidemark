@@ -102,7 +102,7 @@ docs     = "https://developer.apple.com/documentation/xcode"
 id       = "node.modules"
 category = "projects"
 tier     = 2
-find     = { dir_name = "node_modules", sibling = "package.json" }
+find     = { dir_names = ["node_modules"], sibling = ["package.json"] }
 method   = "trash"
 explain  = "Packages downloaded for a JavaScript project."
 rebuild  = "Run `npm install` (or pnpm/yarn/bun) in the project to get them back."

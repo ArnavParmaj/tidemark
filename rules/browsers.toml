@@ -1,0 +1,43 @@
+[[rule]]
+id       = "browser.chrome-cache"
+name     = "Google Chrome cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/Google/Chrome"]
+method   = "trash"
+requires_not_running = ["com.google.Chrome"]
+explain  = "Copies of web pages and images Chrome keeps to load sites faster. Not your history, passwords or bookmarks."
+rebuild  = "Chrome downloads pages again as you browse."
+
+[[rule]]
+id       = "browser.brave-cache"
+name     = "Brave cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/BraveSoftware/Brave-Browser"]
+method   = "trash"
+requires_not_running = ["com.brave.Browser"]
+explain  = "Copies of web pages and images Brave keeps to load sites faster. Not your history, passwords or bookmarks."
+rebuild  = "Brave downloads pages again as you browse."
+
+[[rule]]
+id       = "browser.firefox-cache"
+name     = "Firefox cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/Firefox"]
+method   = "trash"
+requires_not_running = ["org.mozilla.firefox"]
+explain  = "Copies of web pages and images Firefox keeps to load sites faster. Not your history, passwords or bookmarks."
+rebuild  = "Firefox downloads pages again as you browse."
+
+[[rule]]
+id       = "browser.safari-cache"
+name     = "Safari cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/com.apple.Safari"]
+method   = "trash"
+requires_not_running = ["com.apple.Safari"]
+explain  = "Copies of web pages and images Safari keeps to load sites faster. Not your history, passwords or bookmarks."
+rebuild  = "Safari downloads pages again as you browse."

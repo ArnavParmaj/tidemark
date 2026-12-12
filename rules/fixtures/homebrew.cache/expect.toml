@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/Homebrew",
+]
+no_match = [
+  "home/Library/Caches/HomebrewExtra",
+]

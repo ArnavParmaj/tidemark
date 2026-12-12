@@ -1,10 +1,52 @@
 [[rule]]
+id       = "npm.cache"
+name     = "npm package cache"
+category = "caches"
+tier     = 1
+paths    = ["~/.npm/_cacache"]
+method   = { command = ["npm", "cache", "clean", "--force"], fallback = "trash" }
+explain  = "Packages npm downloaded, kept so installs are faster."
+rebuild  = "npm downloads packages again the next time a project needs them."
+docs     = "https://docs.npmjs.com/cli/commands/npm-cache"
+
+[[rule]]
+id       = "bun.cache"
+name     = "Bun package cache"
+category = "caches"
+tier     = 1
+paths    = ["~/.bun/install/cache"]
+method   = { command = ["bun", "pm", "cache", "rm"], fallback = "trash" }
+explain  = "Packages Bun downloaded, kept so installs are faster."
+rebuild  = "Bun downloads packages again the next time a project needs them."
+
+[[rule]]
+id       = "yarn.cache"
+name     = "Yarn package cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/Yarn"]
+method   = { command = ["yarn", "cache", "clean"], fallback = "trash" }
+explain  = "Packages Yarn downloaded, kept so installs are faster."
+rebuild  = "Yarn downloads packages again the next time a project needs them."
+docs     = "https://classic.yarnpkg.com/en/docs/cli/cache"
+
+[[rule]]
 id       = "node.modules"
 name     = "JavaScript packages (node_modules)"
 category = "projects"
 tier     = 2
-find     = { dir_name = "node_modules", sibling = "package.json" }
+find     = { dir_names = ["node_modules"], sibling = ["package.json"] }
 method   = "trash"
 explain  = "Packages downloaded for a JavaScript project."
 rebuild  = "Run `npm install` (or pnpm, yarn or bun) in the project to get them back."
 docs     = "https://docs.npmjs.com/cli/configuring-npm/folders#node-modules"
+
+[[rule]]
+id       = "next.build"
+name     = "Next.js build output (.next)"
+category = "projects"
+tier     = 2
+find     = { dir_names = [".next"], sibling = ["package.json"] }
+method   = "trash"
+explain  = "Files Next.js generates when you run or build the project."
+rebuild  = "Next.js creates it again on the next `next dev` or `next build`."

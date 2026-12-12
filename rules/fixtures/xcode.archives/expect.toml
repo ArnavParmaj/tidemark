@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Developer/Xcode/Archives/2026-01-02",
+]
+no_match = [
+  "home/Library/Developer/Xcode/Products",
+]

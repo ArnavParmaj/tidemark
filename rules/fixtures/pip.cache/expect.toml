@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/pip",
+]
+no_match = [
+  "home/Library/Caches/pipx",
+]

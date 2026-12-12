@@ -1,0 +1,7 @@
+match = [
+  "home/Library/Developer/Xcode/UserData/Previews",
+  "home/Library/Caches/com.apple.dt.Xcode",
+]
+no_match = [
+  "home/Library/Developer/Xcode/UserData/xcdebugger",
+]

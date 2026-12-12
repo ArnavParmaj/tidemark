@@ -1,0 +1,23 @@
+[[rule]]
+id       = "android.avd"
+name     = "Android emulators (AVDs)"
+category = "developer"
+tier     = 2
+paths    = ["~/.android/avd/*.avd", "~/.android/avd/*.ini"]
+method   = "trash"
+requires_not_running = ["com.google.android.studio"]
+explain  = "Virtual Android devices and their saved data and apps."
+rebuild  = "Create the emulator again in Android Studio's Device Manager. Its apps and data are not restored."
+docs     = "https://developer.android.com/studio/run/managing-avds"
+
+[[rule]]
+id       = "android.system-images"
+name     = "Android system images"
+category = "developer"
+tier     = 2
+paths    = ["~/Library/Android/sdk/system-images/*"]
+method   = "trash"
+requires_not_running = ["com.google.android.studio"]
+explain  = "Android versions downloaded to run emulators."
+rebuild  = "Download them again in Android Studio's SDK Manager (often several GB each)."
+docs     = "https://developer.android.com/tools/sdkmanager"

@@ -39,14 +39,17 @@ pub enum RuleCategory {
     Data,
 }
 
-/// Folders found anywhere under the user's folders (not `~/Library`). Nested matches inside a
-/// matched folder are never listed separately.
+/// Folders found anywhere under the user's own folders. Skipped: `~/Library`, `~/Applications`,
+/// hidden folders directly in `~` (tool and editor data such as `~/.vscode/extensions`, `~/.nvm`)
+/// and app bundles. Nested matches inside a matched folder are never listed separately.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Find {
-    pub dir_name: String,
-    /// Must exist next to the folder (a relative path from its parent).
-    pub sibling: Option<String>,
+    /// Folder names to look for.
+    pub dir_names: Vec<String>,
+    /// At least one must exist next to the folder (relative paths from its parent).
+    #[serde(default)]
+    pub sibling: Vec<String>,
     /// Must exist inside the folder.
     pub inside: Option<String>,
 }
@@ -159,22 +162,23 @@ pub fn lint(rules: &[Rule]) -> Vec<String> {
             if r.tier == 1 {
                 err("tier 1 may not use find".into());
             }
-            for (what, v) in [
-                ("dir_name", Some(&f.dir_name)),
-                ("sibling", f.sibling.as_ref()),
-                ("inside", f.inside.as_ref()),
-            ] {
-                if let Some(v) = v
-                    && (v.is_empty()
-                        || v.contains('*')
-                        || v.starts_with('/')
-                        || v.split('/').any(|s| s == ".." || s.is_empty()))
+            if f.dir_names.is_empty() {
+                err("find.dir_names is empty".into());
+            }
+            let named = f.dir_names.iter().map(|v| ("dir_names", v));
+            let markers = f.sibling.iter().map(|v| ("sibling", v));
+            for (what, v) in named
+                .chain(markers)
+                .chain(f.inside.iter().map(|v| ("inside", v)))
+            {
+                if v.is_empty()
+                    || v.contains('*')
+                    || v.starts_with('/')
+                    || v.split('/').any(|s| s == ".." || s.is_empty())
+                    || (what == "dir_names" && v.contains('/'))
                 {
                     err(format!("find.{what} `{v}` must be a plain relative name"));
                 }
-            }
-            if f.dir_name.contains('/') {
-                err("find.dir_name must be a single folder name".into());
             }
         }
         if let Method::Command(c) = &r.method {
@@ -345,11 +349,15 @@ fn find(dir: &Path, f: &Find, top: bool, out: &mut Vec<PathBuf>) {
     };
     for e in entries.filter_map(|e| e.ok()) {
         let p = e.path();
-        if !real_dir(&p) || (top && e.file_name() == "Library") {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        let skip_top =
+            top && (name == "Library" || name == "Applications" || name.starts_with('.'));
+        if !real_dir(&p) || skip_top || name.ends_with(".app") {
             continue;
         }
-        let hit = e.file_name() == f.dir_name.as_str()
-            && f.sibling.as_ref().is_none_or(|s| dir.join(s).exists())
+        let hit = f.dir_names.iter().any(|n| e.file_name() == n.as_str())
+            && (f.sibling.is_empty() || f.sibling.iter().any(|s| dir.join(s).exists()))
             && f.inside.as_ref().is_none_or(|s| p.join(s).exists());
         if hit {
             out.push(p);
@@ -440,7 +448,7 @@ mod tests {
             "tier 5",
         );
         bad(
-            "tier = 2\nfind = { dir_name = \"../x\" }\nmethod = \"trash\"",
+            "tier = 2\nfind = { dir_names = [\"../x\"] }\nmethod = \"trash\"",
             "plain relative",
         );
         let mut r = rule("tier = 2\npaths = [\"~/.cache/x\"]\nmethod = \"trash\"");

@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/BraveSoftware/Brave-Browser",
+]
+no_match = [
+  "home/Library/Application Support/BraveSoftware/Brave-Browser",
+]

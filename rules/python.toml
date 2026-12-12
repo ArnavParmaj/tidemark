@@ -8,3 +8,25 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 explain  = "Python packages uv keeps so it can install them again quickly."
 rebuild  = "uv downloads packages again the next time a project needs them."
 docs     = "https://docs.astral.sh/uv/concepts/cache/"
+
+[[rule]]
+id       = "pip.cache"
+name     = "pip download cache"
+category = "caches"
+tier     = 1
+paths    = ["~/Library/Caches/pip"]
+method   = { command = ["pip3", "cache", "purge"], fallback = "trash" }
+explain  = "Python packages pip downloaded and built, kept to speed up the next install."
+rebuild  = "pip downloads packages again the next time you install them."
+docs     = "https://pip.pypa.io/en/stable/topics/caching/"
+
+[[rule]]
+id       = "python.venv"
+name     = "Python virtual environments"
+category = "projects"
+tier     = 2
+find     = { dir_names = [".venv", "venv", "env"], inside = "pyvenv.cfg" }
+method   = "trash"
+explain  = "A private copy of Python and the packages installed for one project."
+rebuild  = "Create it again with `python3 -m venv .venv` (or `uv venv`) and reinstall the project's packages."
+docs     = "https://docs.python.org/3/library/venv.html"

@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/CocoaPods",
+]
+no_match = [
+  "home/.cocoapods/repos",
+]

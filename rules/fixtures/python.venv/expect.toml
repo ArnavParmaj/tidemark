@@ -1,0 +1,8 @@
+match = [
+  "home/Code/api/.venv",
+  "home/Code/cli/venv",
+]
+no_match = [
+  "home/Code/web/env",
+  "home/Code/old/.venv",
+]

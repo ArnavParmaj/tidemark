@@ -1,0 +1,6 @@
+match = [
+  "home/Code/site/.next",
+]
+no_match = [
+  "home/Code/notes/.next",
+]

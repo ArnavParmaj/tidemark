@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Android/sdk/system-images/android-35",
+]
+no_match = [
+  "home/Library/Android/sdk/platform-tools",
+]

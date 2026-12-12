@@ -1,0 +1,6 @@
+match = [
+  "home/.bun/install/cache",
+]
+no_match = [
+  "home/.bun/bin",
+]

@@ -1,6 +1,7 @@
 //! Developer CLI for the Tidemark engine. Not shipped to users.
 //!
 //! tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du] [--layout]
+//! tidemark-dev rules <rules-dir>   (lists what each rule matches in your home folder; read-only)
 
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
@@ -65,8 +66,56 @@ fn arg<T: std::str::FromStr>(args: &[String], flag: &str, default: T) -> T {
         .unwrap_or(default)
 }
 
+/// Read-only: what every rule matches on this Mac, with sizes from `du`.
+fn rules(dir: &str) -> ExitCode {
+    use tidemark_engine::rules::{Roots, lint, load_dir, matches};
+    let rules = match load_dir(std::path::Path::new(dir)) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for e in lint(&rules) {
+        eprintln!("lint: {e}");
+    }
+    let home = std::env::var("HOME").expect("HOME");
+    let roots = Roots {
+        home: std::path::Path::new(&home),
+        root: std::path::Path::new("/"),
+    };
+    for r in &rules {
+        let found = matches(r, &roots);
+        let kb: u64 = found
+            .iter()
+            .filter_map(|p| Command::new("du").arg("-sk").arg(p).output().ok())
+            .filter_map(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .split_whitespace()
+                    .next()?
+                    .parse::<u64>()
+                    .ok()
+            })
+            .sum();
+        println!(
+            "{:>10}  {:>4} items  tier {}  {}",
+            human(kb * 1024),
+            found.len(),
+            r.tier,
+            r.id
+        );
+        for p in found.iter().take(3) {
+            println!("{:>30}{}", "", p.display());
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("rules") && args.len() == 3 {
+        return rules(&args[2]);
+    }
     if args.get(1).map(String::as_str) != Some("scan") || args.len() < 3 {
         eprintln!(
             "usage: tidemark-dev scan <path> [--depth N] [--top N] [--threads N] [--du] [--layout]"

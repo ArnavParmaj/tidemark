@@ -1,0 +1,6 @@
+match = [
+  "home/Library/Caches/com.apple.Safari",
+]
+no_match = [
+  "home/Library/Safari",
+]

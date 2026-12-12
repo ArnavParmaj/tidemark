@@ -1,0 +1,8 @@
+match = [
+  "home/.android/avd/Pixel_8.avd",
+  "home/.android/avd/Pixel_8.ini",
+]
+no_match = [
+  "home/.android/avd/notes.txt",
+  "home/.android/cache",
+]
