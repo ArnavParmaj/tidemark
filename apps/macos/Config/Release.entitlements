@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Release builds are signed with our self-signed certificate, which has no Apple Team ID.
+	     Library validation only accepts frameworks with the app's Team ID, so without this macOS
+	     refuses to load Sparkle.framework and the app crashes at launch. Not needed once releases
+	     are signed with a Developer ID. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>

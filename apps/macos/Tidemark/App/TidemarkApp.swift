@@ -16,10 +16,17 @@ struct TidemarkApp: App {
         WindowGroup {
             ContentView()
                 .environment(model)
+                .onAppear {
+                    _ = Updates.controller // starts the daily check, if this build has a key
+                    Updates.warnIfTranslocated()
+                }
         }
         .defaultSize(width: 1240, height: 800)
         .windowToolbarStyle(.unified)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Updates.check() }.disabled(Updates.controller == nil)
+            }
             CommandGroup(after: .newItem) {
                 Button("Scan This Mac") { model.startScan(.disk) }.keyboardShortcut("r")
                 Button("Scan a Folder…") { model.pickFolder() }.keyboardShortcut("o")

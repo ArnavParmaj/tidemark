@@ -69,6 +69,7 @@ jobs:
         run: |
           scripts/make-release-keys.sh "$KEYS"
           echo "EXPECT_SHA1=$(/opt/homebrew/opt/openssl@3/bin/openssl x509 -in "$KEYS/signing-cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')" >> "$GITHUB_ENV"
+          echo "SPARKLE_PUBLIC_KEY=$(cat "$KEYS/sparkle-public-key")" >> "$GITHUB_ENV"
 
       - name: Release keys
         if: env.DRY_RUN != 'true'
@@ -77,8 +78,9 @@ jobs:
           RELEASE_P12_PASSWORD: ${{ secrets.RELEASE_P12_PASSWORD }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           RELEASE_CERT_SHA1: ${{ vars.RELEASE_CERT_SHA1 }}
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
         run: |
-          for v in RELEASE_P12 RELEASE_P12_PASSWORD SPARKLE_PRIVATE_KEY RELEASE_CERT_SHA1; do
+          for v in RELEASE_P12 RELEASE_P12_PASSWORD SPARKLE_PRIVATE_KEY RELEASE_CERT_SHA1 SPARKLE_PUBLIC_KEY; do
             [ -n "${!v}" ] || { echo "::error::$v is not set (see scripts/make-release-keys.sh)"; exit 1; }
           done
           mkdir -p "$KEYS" && chmod 700 "$KEYS"
@@ -86,20 +88,10 @@ jobs:
           printf '%s' "$RELEASE_P12_PASSWORD" > "$KEYS/signing.p12.password"
           printf '%s' "$SPARKLE_PRIVATE_KEY" > "$KEYS/sparkle-private-key"
           echo "EXPECT_SHA1=$RELEASE_CERT_SHA1" >> "$GITHUB_ENV"
+          echo "SPARKLE_PUBLIC_KEY=$SPARKLE_PUBLIC_KEY" >> "$GITHUB_ENV"
 
       - name: Build, sign, verify, DMG
         run: P12="$KEYS/signing.p12" P12_PASSWORD_FILE="$KEYS/signing.p12.password" scripts/release.sh
-
-      - name: The app can update itself
-        if: env.DRY_RUN != 'true'
-        run: |
-          MNT="$(mktemp -d)"
-          hdiutil attach "$OUT/Tidemark-$VERSION.dmg" -nobrowse -readonly -mountpoint "$MNT" -quiet
-          for key in SUFeedURL SUPublicEDKey; do
-            defaults read "$MNT/Tidemark.app/Contents/Info" "$key" >/dev/null 2>&1 \
-              || { echo "::error::The app has no $key: users of this version could never update. Add Sparkle first."; exit 1; }
-          done
-          hdiutil detach "$MNT" -quiet
 
       - name: Sign the update and write the appcast
         run: |

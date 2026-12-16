@@ -47,7 +47,7 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 
 ## MVP release 0.1
 - [ ] Release workflow: arm64 build, self-signed certificate signing, DMG with Applications symlink, checksums, Sparkle appcast, GitHub Release
-- [ ] End-to-end Sparkle update between two self-signed builds; App Translocation detection
+- [x] End-to-end Sparkle update between two self-signed builds; App Translocation detection
 - [ ] Homebrew tap `homebrew-tidemark`
 - [ ] README install guide with screenshots; first-run guide inside the app
 - [ ] Usability test with 3 beginners and 3 developers (spec §6 success criteria)

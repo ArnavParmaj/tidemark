@@ -3,14 +3,15 @@
 # the very last step, verified, packed in a DMG with an Applications shortcut, plus a SHA-256.
 #
 #   VERSION=0.1.0 BUILD=42 P12=/path/signing.p12 P12_PASSWORD_FILE=/path/pw OUT=dist \
-#     [EXPECT_SHA1=<certificate SHA-1>] scripts/release.sh
+#     SPARKLE_PUBLIC_KEY=<base64> [SPARKLE_FEED_URL=<url>] [EXPECT_SHA1=<certificate SHA-1>] \
+#     scripts/release.sh
 #
 # The certificate goes into a temporary keychain that is deleted on exit. On a Mac, codesign is
 # pointed at it directly, so the login keychain and the keychain search list are never touched;
 # on CI (a throwaway machine) codesign only finds it on the search list. Needs xcodegen and Homebrew's OpenSSL 3.
 set -euo pipefail
 
-: "${VERSION:?}" "${BUILD:?}" "${P12:?}" "${P12_PASSWORD_FILE:?}" "${OUT:?}"
+: "${VERSION:?}" "${BUILD:?}" "${P12:?}" "${P12_PASSWORD_FILE:?}" "${OUT:?}" "${SPARKLE_PUBLIC_KEY:?}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OPENSSL="${OPENSSL:-/opt/homebrew/opt/openssl@3/bin/openssl}"
 APP_ID=io.github.arnavparmaj.tidemark
@@ -59,20 +60,31 @@ CONFIGURATION=Release "$ROOT/scripts/build-xcframework.sh"
 (cd "$ROOT/apps/macos" && xcodegen generate --quiet)
 xcodebuild -project "$ROOT/apps/macos/Tidemark.xcodeproj" -scheme Tidemark -configuration Release \
   -derivedDataPath "$WORK/dd" CODE_SIGNING_ALLOWED=NO \
-  MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" build -quiet
+  MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
+  ${SPARKLE_FEED_URL:+SPARKLE_FEED_URL="$SPARKLE_FEED_URL"} build -quiet
 APP="$WORK/dd/Build/Products/Release/Tidemark.app"
 
 # Sign last: any change to the bundle after this breaks the signature ("is damaged").
-# Hardened runtime and no entitlements, like the Debug builds everything was tested with.
+# Hardened runtime, like the Debug builds everything was tested with. The one entitlement lets the
+# app load Sparkle.framework, which library validation refuses without an Apple Team ID.
 # No timestamp: Apple's server only stamps Apple-issued certificates.
-codesign --force --options runtime --timestamp=none --keychain "$KC" -s "$SHA1" "$APP"
-codesign --verify --strict --verbose=1 "$APP"
+sign() { codesign --force --options runtime --timestamp=none --keychain "$KC" -s "$SHA1" "$@"; }
+# Sparkle's helpers first, inside out (Sparkle's documented order), then the app.
+SP="$APP/Contents/Frameworks/Sparkle.framework"
+sign "$SP/Versions/B/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$SP/Versions/B/XPCServices/Downloader.xpc"
+sign "$SP/Versions/B/Autoupdate"
+sign "$SP/Versions/B/Updater.app"
+sign "$SP"
+sign --entitlements "$ROOT/apps/macos/Config/Release.entitlements" "$APP"
+codesign --verify --deep --strict --verbose=1 "$APP"
 # The designated requirement is what keeps Full Disk Access across updates.
 REQ="$(codesign -d -r- "$APP" 2>&1)"
 echo "$REQ" | grep -q "identifier \"$APP_ID\" and certificate leaf = H\"$(echo "$SHA1" | tr A-F a-f)\"" \
   || { echo "error: unexpected designated requirement: $REQ"; exit 1; }
 [ "$(defaults read "$APP/Contents/Info" CFBundleShortVersionString)" = "$VERSION" ]
 [ "$(defaults read "$APP/Contents/Info" CFBundleVersion)" = "$BUILD" ]
+[ "$(defaults read "$APP/Contents/Info" SUPublicEDKey)" = "$SPARKLE_PUBLIC_KEY" ]
 
 # --- DMG with an Applications shortcut (users could not tell where to drag without it) ---
 STAGE="$WORK/dmg"
@@ -92,7 +104,7 @@ done
 MNT="$WORK/mnt"
 mkdir -p "$MNT"
 hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" -quiet
-codesign --verify --strict "$MNT/Tidemark.app"
+codesign --verify --deep --strict "$MNT/Tidemark.app"
 [ -L "$MNT/Applications" ]
 hdiutil detach "$MNT" -quiet
 

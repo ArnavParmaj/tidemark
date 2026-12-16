@@ -5,6 +5,10 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.0
 configFiles:
   Debug: Config/Base.xcconfig
   Release: Config/Base.xcconfig
@@ -31,12 +35,18 @@ targets:
     dependencies:
       - framework: Generated/TidemarkFFI.xcframework
         embed: false
+      - package: Sparkle
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.arnavparmaj.tidemark
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         PRODUCT_NAME: Tidemark
         GENERATE_INFOPLIST_FILE: YES
+        # Sparkle's keys (Tidemark/Info.plist). Release builds get the public key from the release
+        # workflow; without one the app never checks for updates (Debug and contributor builds).
+        INFOPLIST_FILE: Tidemark/Info.plist
+        SPARKLE_PUBLIC_KEY: ""
+        SPARKLE_FEED_URL: https://github.com/ArnavParmaj/tidemark/releases/latest/download/appcast.xml
         INFOPLIST_KEY_CFBundleDisplayName: Tidemark
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSHumanReadableCopyright: "MIT License. The Tidemark contributors."
