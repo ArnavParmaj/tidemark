@@ -54,8 +54,8 @@ jobs:
       - name: Generate project
         working-directory: apps/macos
         run: xcodegen generate
-      - name: Build
+      - name: Build and test
         working-directory: apps/macos
         run: >
           xcodebuild -project Tidemark.xcodeproj -scheme Tidemark -configuration Debug
-          -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO test

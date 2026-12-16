@@ -78,12 +78,13 @@ final class CleanupModel {
     var current = ""
     var outcomes: [CleanOutcome]?
 
-    init(scanner: Scanner) {
+    /// `home` is for tests: a throwaway folder. Release builds always use the real home folder.
+    init(scanner: Scanner, home: String? = nil) {
         self.scanner = scanner
         #if DEBUG
-        home = ProcessInfo.processInfo.environment["TIDEMARK_HOME"] ?? NSHomeDirectory()
+        self.home = home ?? ProcessInfo.processInfo.environment["TIDEMARK_HOME"] ?? NSHomeDirectory()
         #else
-        home = NSHomeDirectory()
+        self.home = NSHomeDirectory()
         #endif
     }
 
