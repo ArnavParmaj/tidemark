@@ -5,8 +5,9 @@
 #   VERSION=0.1.0 BUILD=42 P12=/path/signing.p12 P12_PASSWORD_FILE=/path/pw OUT=dist \
 #     [EXPECT_SHA1=<certificate SHA-1>] scripts/release.sh
 #
-# The certificate goes into a temporary keychain that is deleted on exit. codesign is pointed at
-# it directly, so the login keychain and the keychain search list are never touched. Needs xcodegen and Homebrew's OpenSSL 3.
+# The certificate goes into a temporary keychain that is deleted on exit. On a Mac, codesign is
+# pointed at it directly, so the login keychain and the keychain search list are never touched;
+# on CI (a throwaway machine) codesign only finds it on the search list. Needs xcodegen and Homebrew's OpenSSL 3.
 set -euo pipefail
 
 : "${VERSION:?}" "${BUILD:?}" "${P12:?}" "${P12_PASSWORD_FILE:?}" "${OUT:?}"
@@ -20,7 +21,12 @@ WORK="$(mktemp -d)"
 # --- The signing identity, in a throwaway keychain ---
 KC="$WORK/release.keychain-db"
 KC_PW="$("$OPENSSL" rand -hex 24)"
+SAVED_LIST="$(security list-keychains -d user | tr -d '"' | xargs)"
 cleanup() {
+  if [ "${CI:-}" = true ]; then
+    # shellcheck disable=SC2086 # one path per word, as listed
+    security list-keychains -d user -s $SAVED_LIST
+  fi
   security delete-keychain "$KC" 2>/dev/null || true
   rm -rf "$WORK"
 }
@@ -41,6 +47,12 @@ security unlock-keychain -p "$KC_PW" "$KC"
 security import "$P12" -k "$KC" -f pkcs12 -P "$(cat "$P12_PASSWORD_FILE")" -T /usr/bin/codesign >/dev/null
 # Without this, codesign waits on a password prompt nobody sees.
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" >/dev/null
+if [ "${CI:-}" = true ]; then
+  # shellcheck disable=SC2086
+  security list-keychains -d user -s "$KC" $SAVED_LIST
+fi
+security find-identity -p codesigning "$KC" | grep -q "$SHA1" \
+  || { security find-identity -p codesigning "$KC"; echo "error: $SHA1 is not usable for signing"; exit 1; }
 
 # --- Build (unsigned), then sign ---
 CONFIGURATION=Release "$ROOT/scripts/build-xcframework.sh"
