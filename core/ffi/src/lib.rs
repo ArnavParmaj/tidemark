@@ -8,6 +8,7 @@ use std::time::Duration;
 use tidemark_engine::apps;
 use tidemark_engine::category::{Categories, categorize, user_facing};
 use tidemark_engine::cleanup::{self, PlanItem};
+use tidemark_engine::files::{self, DupProgress};
 use tidemark_engine::history::{self, Action};
 use tidemark_engine::layout::{Request, layout};
 use tidemark_engine::rules::{self, Disk, Method, Rule, Simple};
@@ -352,6 +353,51 @@ pub fn brew_casks(home: String) -> Vec<BrewCask> {
         .collect()
 }
 
+/// One of the user's own files (large, old or a duplicate copy).
+#[derive(uniffi::Record)]
+pub struct YourFile {
+    pub path: String,
+    /// Bytes on disk, freed when it is removed.
+    pub bytes: u64,
+    pub mtime: i64,
+    /// Last access time, 0 when unknown (only filled for old files).
+    pub accessed: i64,
+    /// File number, to check a kept copy is still the same file.
+    pub ino: u64,
+}
+
+#[derive(uniffi::Record)]
+pub struct DupStatus {
+    pub done: u64,
+    pub total: u64,
+}
+
+/// A running duplicate search: progress and cancel from any thread.
+#[derive(uniffi::Object, Default)]
+pub struct DupSearch(DupProgress);
+
+#[uniffi::export]
+impl DupSearch {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    pub fn cancel(&self) {
+        self.0
+            .cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn status(&self) -> DupStatus {
+        use std::sync::atomic::Ordering::Relaxed;
+        DupStatus {
+            done: self.0.done.load(Relaxed),
+            total: self.0.total.load(Relaxed),
+        }
+    }
+}
+
 /// Review plans for items no rule describes: apps and their leftovers.
 #[derive(uniffi::Object, Default)]
 pub struct Uninstaller {
@@ -425,6 +471,20 @@ impl Scanner {
         let done = self.done.lock().unwrap();
         let d = done.as_ref()?;
         Some((f.take().unwrap())(&d.report.tree, &d.cats))
+    }
+
+    /// Runs `f` on the user's own files in the last finished scan (see `files::candidates`).
+    fn your_files<R>(&self, home: &str, f: impl FnOnce(&Disk, Vec<NodeId>) -> R) -> Option<R> {
+        let done = self.done.lock().unwrap();
+        let d = done.as_ref()?;
+        let home = PathBuf::from(home);
+        let disk = Disk {
+            tree: &d.report.tree,
+            home: &home,
+            root: "/".as_ref(),
+        };
+        let ids = files::candidates(&disk);
+        Some(f(&disk, ids))
     }
 
     fn info(tree: &Tree, cats: &Categories, id: NodeId) -> NodeInfo {
@@ -637,6 +697,82 @@ impl Scanner {
         out
     }
 
+    /// The folder your-files items must stay inside: the home folder when the scan covers it,
+    /// else the scanned folder.
+    pub fn files_root(&self, home: String) -> String {
+        let done = self.done.lock().unwrap();
+        let Some(d) = done.as_ref() else {
+            return home;
+        };
+        let disk = Disk {
+            tree: &d.report.tree,
+            home: home.as_ref(),
+            root: "/".as_ref(),
+        };
+        if disk.node(home.as_ref()).is_some() {
+            home
+        } else {
+            user_facing(d.report.tree.root_path())
+        }
+    }
+
+    /// Files allocating at least `min_bytes`, largest first.
+    pub fn large_files(&self, home: String, min_bytes: u64) -> Vec<YourFile> {
+        self.your_files(&home, |disk, ids| {
+            files::large(disk.tree, &ids, min_bytes)
+                .into_iter()
+                .map(|id| your_file(disk, id, false))
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Files of at least `min_bytes` not changed since `before`, with their access time. The
+    /// app checks Spotlight's last-used date and drops the ones opened since.
+    pub fn old_files(&self, home: String, min_bytes: u64, before: i64) -> Vec<YourFile> {
+        self.your_files(&home, |disk, ids| {
+            files::unchanged_since(disk.tree, &ids, min_bytes, before)
+                .into_iter()
+                .map(|id| your_file(disk, id, true))
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Groups of identical files of at least `min_bytes`, biggest savings first. Reads the
+    /// files: blocks for a long time, so call it off the main thread. Empty when cancelled.
+    pub fn duplicates(
+        &self,
+        home: String,
+        min_bytes: u64,
+        search: Arc<DupSearch>,
+    ) -> Vec<Vec<YourFile>> {
+        let Some(paths) = self.your_files(&home, |disk, ids| {
+            let tree = disk.tree;
+            ids.into_iter()
+                .filter(|&id| tree.node(id).alloc >= min_bytes)
+                .map(|id| disk.path(id))
+                .collect::<Vec<_>>()
+        }) else {
+            return Vec::new();
+        };
+        files::duplicates(paths, min_bytes, &search.0)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|g| {
+                g.into_iter()
+                    .map(|c| YourFile {
+                        path: c.path.display().to_string(),
+                        bytes: c.alloc,
+                        mtime: c.mtime,
+                        accessed: 0,
+                        ino: c.ino,
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
     /// Records what each item looks like now, for the review screen. Errors say why an item
     /// can't be cleaned.
     pub fn prepare(&self, ids: Vec<u32>) -> Vec<Prepared> {
@@ -667,6 +803,24 @@ impl Scanner {
             Some(p) => cleanup::check(p, &running).err(),
             None => Some("Not reviewed.".into()),
         }
+    }
+}
+
+fn your_file(disk: &Disk, id: NodeId, with_access: bool) -> YourFile {
+    use std::os::unix::fs::MetadataExt;
+    let path = disk.path(id);
+    let m = std::fs::symlink_metadata(&path).ok();
+    let n = disk.tree.node(id);
+    YourFile {
+        path: path.display().to_string(),
+        bytes: n.alloc,
+        mtime: n.mtime,
+        accessed: if with_access {
+            files::accessed(&path).unwrap_or(0)
+        } else {
+            0
+        },
+        ino: m.map_or(0, |m| m.ino()),
     }
 }
 

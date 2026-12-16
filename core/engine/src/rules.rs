@@ -415,12 +415,12 @@ fn wildcard(pattern: &str, name: &str) -> bool {
 
 /// Folders directly in `~` that `find` never enters: system and app data, and hidden tool and
 /// editor folders (`~/.vscode/extensions` ships `node_modules`).
-fn skip_in_home(name: &str) -> bool {
+pub(crate) fn skip_in_home(name: &str) -> bool {
     name == "Library" || name == "Applications" || name.starts_with('.')
 }
 
 /// A node at `rel` (a `/`-separated relative path) below `from`, if the scan saw it.
-fn below(t: &Tree, from: NodeId, rel: &str) -> Option<NodeId> {
+pub(crate) fn below(t: &Tree, from: NodeId, rel: &str) -> Option<NodeId> {
     rel.split('/')
         .try_fold(from, |cur, seg| t.children(cur).find(|&c| t.name(c) == seg))
 }
