@@ -6,7 +6,7 @@ use std::ffi::CString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
 const FILE: &str = "log.jsonl";
@@ -42,6 +42,10 @@ pub struct Entry {
     /// Moved with the administrator prompt (a root-owned app); putting it back needs it too.
     #[serde(default)]
     pub admin: bool,
+    /// File number of the item in the Trash, so Put Back never moves another file that later
+    /// got the same Trash name. 0 in entries written before it was recorded.
+    #[serde(default)]
+    pub trash_ino: u64,
 }
 
 /// Appends one entry and flushes it before returning, so a crash halfway through a clean-up
@@ -83,6 +87,16 @@ pub fn clear(dir: &Path) -> io::Result<()> {
     }
 }
 
+/// File number of `trash_path`, recorded when an item is logged; 0 if there is none.
+pub fn ino(trash_path: &str) -> u64 {
+    if trash_path.is_empty() {
+        return 0;
+    }
+    fs::symlink_metadata(trash_path)
+        .map(|m| m.ino())
+        .unwrap_or(0)
+}
+
 /// Indexes of clean entries whose item is still in the Trash and was not put back since.
 pub fn restorable(entries: &[Entry]) -> Vec<usize> {
     entries
@@ -92,7 +106,8 @@ pub fn restorable(entries: &[Entry]) -> Vec<usize> {
             e.action == Action::Clean
                 && e.error.is_empty()
                 && !e.trash_path.is_empty()
-                && fs::symlink_metadata(&e.trash_path).is_ok()
+                && fs::symlink_metadata(&e.trash_path)
+                    .is_ok_and(|m| e.trash_ino == 0 || m.ino() == e.trash_ino)
                 && !entries[i + 1..].iter().any(|r| {
                     r.action == Action::Restore
                         && r.error.is_empty()
@@ -185,6 +200,7 @@ mod tests {
             command: String::new(),
             error: String::new(),
             admin: false,
+            trash_ino: ino(&trash.display().to_string()),
         }
     }
 
@@ -256,5 +272,25 @@ mod tests {
         log_restore(&dir, i, 7, Ok(())).unwrap();
         assert_eq!(read(&dir).last().unwrap().action, Action::Restore);
         assert!(log_restore(&dir, 99, 7, Ok(())).is_err());
+    }
+
+    #[test]
+    fn another_file_with_the_same_trash_name_is_not_put_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (dir, t) = (tmp.path().join("h"), tmp.path());
+        let (orig, trash) = (t.join("a/x"), t.join("Trash/x"));
+        fs::create_dir_all(&trash).unwrap();
+        append(&dir, &entry(Action::Clean, &orig, &trash)).unwrap();
+        // The Trash is emptied, then another file named x is trashed.
+        fs::remove_dir(&trash).unwrap();
+        fs::write(&trash, "new").unwrap();
+        assert!(restorable(&read(&dir)).is_empty());
+        assert!(restore_entry(&dir, 0, 2).is_err());
+        assert!(!orig.exists());
+        // Old entries without a file number still restore.
+        let mut old = entry(Action::Clean, &orig, &trash);
+        old.trash_ino = 0;
+        append(&dir, &old).unwrap();
+        assert_eq!(restorable(&read(&dir)), [1]);
     }
 }

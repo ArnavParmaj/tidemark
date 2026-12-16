@@ -46,8 +46,10 @@ final class AppsModel {
 
     // MARK: Loading
 
+    /// Lists and sizes the apps once; apps removed through Tidemark are taken off the list.
+    /// Loading again would drop opened leftovers while their ticks stay.
     func load() {
-        guard !loading else { return }
+        guard !loading, apps.isEmpty else { return }
         loading = true
         let dirs = appDirs, home = home, test = cleanup.testHome
         Task {
