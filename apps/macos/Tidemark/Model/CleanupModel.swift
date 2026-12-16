@@ -4,6 +4,9 @@ import Observation
 /// One thing that can be cleaned: a rule's finding, a simulator runtime or simulator, a
 /// simulator left over from a runtime, or an app or one of its leftovers.
 struct CleanItem: Identifiable, Hashable {
+    static func == (a: CleanItem, b: CleanItem) -> Bool { a.id == b.id }
+    func hash(into h: inout Hasher) { h.combine(id) }
+
     let id: String
     let ruleID: String
     let title: String
@@ -22,6 +25,8 @@ struct CleanItem: Identifiable, Hashable {
     var appRoot: String? = nil
     /// Owned by the system: moved with the administrator password prompt.
     var admin = false
+    /// Duplicates: the copy that stays, by path and file number. Refused if it changed.
+    var keep: (path: String, ino: UInt64)? = nil
     var undoable: Bool { command.isEmpty }
 }
 
@@ -195,6 +200,12 @@ final class CleanupModel {
         let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
         if let id = item.findingID, let e = scanner.check(id: id, running: running) { return fail(item, e) }
         if let id = planIDs[item.id], let e = uninstaller.check(id: id, running: running) { return fail(item, e) }
+        if let k = item.keep {
+            var st = stat()
+            if lstat(k.path, &st) != 0 || UInt64(st.st_ino) != k.ino {
+                return fail(item, "The copy you are keeping (\(tilde(k.path, home: home))) is gone or was replaced, so this one stays.")
+            }
+        }
         // A tool's command acts on the real home folder, so a test home never runs one.
         if !item.command.isEmpty && testHome && !item.fallbackTrash {
             return fail(item, "Commands don't run in test mode.")

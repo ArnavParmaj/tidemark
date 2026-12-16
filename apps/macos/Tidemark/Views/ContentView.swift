@@ -16,6 +16,8 @@ struct ContentView: View {
                 CleanupView()
             } else if model.section == .history {
                 HistoryView()
+            } else if model.section == .files {
+                FilesView()
             } else if model.section == .apps {
                 AppsView()
             } else {

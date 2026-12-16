@@ -42,8 +42,8 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] Running-app check
 
 ## M5: Large, old and duplicate files
-- [ ] Large (≥ 500 MB, adjustable) and old (≥ 12 months, adjustable) lists with Quick Look
-- [ ] Duplicates: size → partial hash → full hash; skip iCloud-only files; exclude hard links and clones
+- [x] Large (≥ 500 MB, adjustable) and old (≥ 12 months, adjustable) lists with Quick Look
+- [x] Duplicates: size → partial hash → full hash; skip iCloud-only files; exclude hard links and clones
 
 ## MVP release 0.1
 - [ ] Release workflow: arm64 build, self-signed certificate signing, DMG with Applications symlink, checksums, Sparkle appcast, GitHub Release

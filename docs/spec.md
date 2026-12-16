@@ -189,8 +189,9 @@ Ollama (`ollama list` → `ollama rm`), Hugging Face (`~/.cache/huggingface/hub/
 
 ### Your data (tier 3)
 - **Large files**: **Decided:** 500 MB by default, adjustable.
-- **Old files**: not opened in 12 months (recommended default; adjustable). "Last opened" uses `kMDItemLastUsedDate`, falling back to the access time; shown as "unknown" when neither exists.
-- **Duplicates**: files ≥ 1 MB by default; size, then first/last 64 KB hash, then full hash; hard links and APFS clones are **not** duplicates (they share storage) and are excluded.
+- **Old files**: not opened in 12 months (recommended default; adjustable) and not changed since. **Decided:** only files of 100 MB or more by default (adjustable); without a floor the list is millions of small files. "Last opened" uses `kMDItemLastUsedDate`, falling back to the access time; shown as "unknown" when neither exists.
+- **Duplicates**: files ≥ 1 MB by default; size, then first/last 64 KB hash, then full hash; hard links and APFS clones are **not** duplicates (they share storage) and are excluded. The full hash is SHA-256. At least one copy of each group must stay unticked, and removal is refused if the copy that stays has changed since the review.
+- **Where** (**Decided:** safe parts only): the home folder, or the scanned folder or drive, without `~/Library`, `~/Applications`, hidden folders (`.git`, `.Trash`, toolchains), `node_modules`, folders marked `.tidemark-ignore` and the inside of packages (apps, photo and music libraries, projects).
 - **Downloads**: `~/Downloads` items older than N months (installers `.dmg`/`.pkg`/`.zip` highlighted).
 - **iOS backups, Mail/Messages attachments** (v1, needs FDA).
 

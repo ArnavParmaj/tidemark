@@ -8,6 +8,7 @@ compile_error!(
 pub mod apps;
 pub mod category;
 pub mod cleanup;
+pub mod files;
 pub mod history;
 pub mod layout;
 pub mod rules;
