@@ -4,7 +4,7 @@
 
 Tidemark is a free, open-source Mac app that shows you what is using your disk with interactive maps, explains every item in plain language, and helps you remove what you no longer need, without guessing and without surprises.
 
-> **Status: planning (pre-alpha).** There is no app to download yet. The plan lives in [`docs/`](docs/). Follow the [roadmap](docs/roadmap.md) or help shape it in Issues.
+> **Status: getting ready for the first release (0.1).** Until it is out, you can [build it from source](CONTRIBUTING.md). Follow the [roadmap](docs/roadmap.md) or help shape it in Issues.
 
 A *tidemark* is the line high water leaves behind. Tidemark shows you how high your disk has filled, and what is in it.
 
@@ -35,19 +35,56 @@ Most Mac cleaners either show you a pretty map and leave you to guess what is sa
 
 See [docs/spec.md](docs/spec.md) for the full feature list and safety model.
 
-## Requirements (planned)
+## Requirements
 
 - macOS 14 Sonoma or later
 - Apple silicon (M1 or newer)
 
-## Installing (once released)
+## Installing
 
-Tidemark will be distributed **unsigned** (it is not notarized by Apple), so macOS will warn you the first time you open it. That is expected for free open-source apps distributed without an Apple Developer account. The first-run guide and this README will show the steps:
+### 1. Download and move it to Applications
 
-1. Download the `.dmg` from [Releases](../../releases) and drag Tidemark to Applications, **or** install with Homebrew from our tap.
-2. Open Tidemark. When macOS says it cannot verify the app, open **System Settings → Privacy & Security** and click **Open Anyway**. (These steps will be confirmed on real Macs before the first release.)
+1. Download `Tidemark-<version>.dmg` from [Releases](../../releases/latest).
+2. Open it and drag **Tidemark** onto the **Applications** folder next to it.
+3. Open Tidemark from your Applications folder.
 
-You can always build it from source instead (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+Open it from Applications, not from the disk image window or your Downloads folder. macOS runs apps opened from there as a temporary read-only copy, and Tidemark can't update itself there; it tells you if that happens.
+
+To check the download, compare `shasum -a 256 Tidemark-<version>.dmg` in Terminal with the `.sha256` file on the release page.
+
+### 2. The first launch: "Apple could not verify…"
+
+Tidemark is free and signed with the project's own certificate rather than a paid Apple Developer ID, so Apple has not checked it (notarized it). The first time you open it, macOS says **"Apple could not verify 'Tidemark' is free of malware…"**. This happens once:
+
+1. Click **Done**, not Move to Trash.
+2. Open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the line about Tidemark.
+3. Click **Open** to confirm. From then on, Tidemark opens like any other app.
+
+If you know Terminal, this does the same after you have checked the download: `xattr -dr com.apple.quarantine /Applications/Tidemark.app`
+
+### 3. Full Disk Access (recommended)
+
+macOS hides Mail, Messages, Safari and some app data from every app unless you turn on Full Disk Access. Without it, Tidemark still works, but those folders show as locked and their size is unknown. Tidemark only reads them; it never sends anything anywhere.
+
+1. On Tidemark's welcome screen, click **Open System Settings**. (Or open **System Settings → Privacy & Security → Full Disk Access** yourself.)
+2. Click **+** and choose Tidemark in Applications, or click **Show App in Finder** on the welcome screen and drag Tidemark into the list. Make sure its switch is on.
+3. If macOS offers to quit and reopen Tidemark, let it.
+
+If Tidemark still says access is off, select it in the list, remove it with **−**, and add it again.
+
+### Updates
+
+Tidemark checks for updates itself (**Tidemark → Check for Updates…**), and asks once whether to check automatically. Every update is signed with the same certificate, so you don't need **Open Anyway** again, and Full Disk Access stays on.
+
+### Uninstalling
+
+Move Tidemark from Applications to the Trash. To remove everything it kept, also delete these, then remove Tidemark from the Full Disk Access list:
+
+- `~/Library/Application Support/Tidemark` (the history of what you cleaned)
+- `~/Library/Preferences/io.github.arnavparmaj.tidemark.plist`
+- `~/Library/Caches/io.github.arnavparmaj.tidemark` (update downloads)
+
+You can also build Tidemark from source (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## How it is built
 
