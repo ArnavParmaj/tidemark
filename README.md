@@ -52,6 +52,16 @@ Open it from Applications, not from the disk image window or your Downloads fold
 
 To check the download, compare `shasum -a 256 Tidemark-<version>.dmg` in Terminal with the `.sha256` file on the release page.
 
+**Or with Homebrew** (it checks the download for you):
+
+```bash
+brew tap arnavparmaj/tidemark
+brew trust --tap arnavparmaj/tidemark
+brew install --cask tidemark
+```
+
+`brew trust` is needed once because the tap is not part of Homebrew itself. The first launch below is the same either way.
+
 ### 2. The first launch: "Apple could not verify…"
 
 Tidemark is free and signed with the project's own certificate rather than a paid Apple Developer ID, so Apple has not checked it (notarized it). The first time you open it, macOS says **"Apple could not verify 'Tidemark' is free of malware…"**. This happens once:
@@ -78,11 +88,12 @@ Tidemark checks for updates itself (**Tidemark → Check for Updates…**), and 
 
 ### Uninstalling
 
-Move Tidemark from Applications to the Trash. To remove everything it kept, also delete these, then remove Tidemark from the Full Disk Access list:
+Move Tidemark from Applications to the Trash (with Homebrew: `brew uninstall --cask --zap tidemark`, which also deletes the files below). To remove everything it kept, also delete these, then remove Tidemark from the Full Disk Access list:
 
 - `~/Library/Application Support/Tidemark` (the history of what you cleaned)
 - `~/Library/Preferences/io.github.arnavparmaj.tidemark.plist`
 - `~/Library/Caches/io.github.arnavparmaj.tidemark` (update downloads)
+- `~/Library/HTTPStorages/io.github.arnavparmaj.tidemark`
 
 You can also build Tidemark from source (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
