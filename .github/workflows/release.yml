@@ -28,9 +28,12 @@ jobs:
       contents: write # gh release create; only used for tags
     env:
       DRY_RUN: ${{ github.event_name == 'pull_request' }}
-      KEYS: ${{ runner.temp }}/release-keys
-      OUT: ${{ runner.temp }}/dist
     steps:
+      - name: Work folders
+        # The runner context isn't available in job-level env.
+        run: |
+          echo "KEYS=$RUNNER_TEMP/release-keys" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the build number counts commits
