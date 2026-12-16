@@ -186,13 +186,13 @@ Rule: **no test touches the real home folder.** The engine takes its home root a
   2. Build the app, sign it with our self-signed certificate (private key from a GitHub secret, imported into a temporary CI keychain) as the last step, run `codesign --verify --strict`, and package a DMG that includes an `Applications` symlink.
   3. Sign the update with Sparkle's EdDSA key (private key stored as a GitHub secret) and update `appcast.xml`.
   4. Create the GitHub Release with the DMG and checksums.
-  5. Bump the cask in our tap repository (`homebrew-tidemark`).
+  5. Bump the cask in our tap repository (`homebrew-tidemark`). For now this is a manual step in [releasing.md](releasing.md).
 - **Supply chain**: pin actions by commit SHA, enable Dependabot, run `cargo deny` (licenses and advisories), and publish SHA-256 checksums.
 
 ## 12. Signing, Gatekeeper and updates
 
 - **Self-signed signing** (decided after [spike 4](spikes/04-sparkle-updates.md)): a long-lived (about 20 years) self-signed code-signing certificate gives the app a stable designated requirement (bundle ID + certificate hash), so Full Disk Access survives updates. Gatekeeper shows the same "could not verify" warning as an ad-hoc app, and **Open Anyway** works ([spike 6](spikes/06-gatekeeper-first-launch.md)). The private key is a GitHub Actions secret; if it is ever lost, users re-grant Full Disk Access once. Downloaded apps are quarantined, so users approve the app once in Privacy & Security.
-- **Homebrew tap**: our own tap, outside `homebrew/cask`. Homebrew's Gatekeeper requirement is documented for official casks ([Homebrew docs](https://docs.brew.sh/Acceptable-Casks)); that it does not apply to third-party taps is an inference, not confirmed. **[spike]** Since Homebrew 6 users must `brew trust` a tap ([Homebrew 6.0](https://brew.sh/2026/06/11/homebrew-6.0.0/)), and they still have to allow the app once.
+- **Homebrew tap**: our own tap, outside `homebrew/cask`. Homebrew's Gatekeeper requirement is documented for official casks ([Homebrew docs](https://docs.brew.sh/Acceptable-Casks)); in Homebrew 7 that check runs only in `brew audit`, and installing from our tap works (tested 2026-12-16, [spike 6](spikes/06-gatekeeper-first-launch.md)). Since Homebrew 6 users must `brew trust` a tap ([Homebrew 6.0](https://brew.sh/2026/06/11/homebrew-6.0.0/)), and they still have to allow the app once.
 - **Sparkle 2**: verified in [spike 4](spikes/04-sparkle-updates.md). Updates verify with our EdDSA key, install without a new Gatekeeper prompt, and need the app to run from `/Applications`: the app detects App Translocation and asks the user to move it. Still to test: an end-to-end update between two self-signed builds (M5).
 - If the owner later joins the Apple Developer Program, only the release workflow changes (Developer ID signing + notarization), and the official Homebrew cask becomes possible.
 

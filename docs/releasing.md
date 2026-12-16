@@ -31,6 +31,8 @@ Releases are built, signed and published by [`.github/workflows/release.yml`](..
    - publishes a GitHub Release with the DMG, its `.sha256` and the appcast
 
    The build number is the number of commits, so it always grows.
+4. Bump the Homebrew cask in [`homebrew-tidemark`](https://github.com/ArnavParmaj/homebrew-tidemark): set `version` and `sha256` in `Casks/tidemark.rb` (the hash is in the release's `.dmg.sha256`), then run `brew audit --cask --online arnavparmaj/tidemark/tidemark` and push. Installed copies update through Sparkle; the cask only matters for new installs.
+   <!-- shortcut: manual bump, automate in release.yml once releases are frequent (needs a token that can push to the tap repo) -->
 
 The app finds updates at `https://github.com/ArnavParmaj/tidemark/releases/latest/download/appcast.xml`. That link only follows full releases, so never publish a release as a pre-release.
 

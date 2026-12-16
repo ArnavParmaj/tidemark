@@ -30,5 +30,5 @@ Command-line alternative for advanced users: `xattr -dr com.apple.quarantine /Ap
 
 ## Not covered
 - macOS 14 (our minimum).
-- The Homebrew tap. Homebrew sets the quarantine flag on cask installs by default, so the same three steps should apply after `brew trust`. This is inferred, not tested; test it when the tap exists (M5/MVP release).
+- The Homebrew tap's first launch by hand. Checked on 2026-12-16 with Homebrew 7.0.21 on macOS 27: after `brew trust --tap`, `brew install --cask` installs 0.1.0 without complaint (Homebrew's notarization check is only in `brew audit`), the app keeps the quarantine flag, `codesign --verify --strict` passes and `spctl` rejects it with our certificate as origin, the same state as a DMG install. So the same three steps should apply; clicking through them was not done.
 - A broken signature, to confirm it produces "is damaged".
