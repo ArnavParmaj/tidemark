@@ -46,7 +46,7 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] Duplicates: size → partial hash → full hash; skip iCloud-only files; exclude hard links and clones
 
 ## MVP release 0.1
-- [ ] Release workflow: arm64 build, self-signed certificate signing, DMG with Applications symlink, checksums, Sparkle appcast, GitHub Release
+- [x] Release workflow: arm64 build, self-signed certificate signing, DMG with Applications symlink, checksums, Sparkle appcast, GitHub Release
 - [x] End-to-end Sparkle update between two self-signed builds; App Translocation detection
 - [ ] Homebrew tap `homebrew-tidemark`
 - [ ] README install guide with screenshots; first-run guide inside the app
