@@ -28,8 +28,8 @@ jobs:
       contents: write # gh release create; only used for tags
     env:
       DRY_RUN: ${{ github.event_name == 'pull_request' }}
-      KEYS: ${{ github.workspace }}/../release-keys
-      OUT: ${{ github.workspace }}/../dist
+      KEYS: ${{ runner.temp }}/release-keys
+      OUT: ${{ runner.temp }}/dist
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
