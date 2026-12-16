@@ -1,0 +1,160 @@
+name: Release
+
+# A version tag (v0.1.0) builds, signs and publishes a GitHub Release with the DMG, its SHA-256
+# and Sparkle's appcast. Pull requests that change the release pipeline run the same steps as a
+# dry run with throwaway keys and upload the result as an artifact instead.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release.sh
+      - scripts/make-release-keys.sh
+      - scripts/sparkle-tools.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: ${{ github.event_name == 'pull_request' && 'Release dry run (throwaway keys)' || 'Release' }}
+    runs-on: macos-latest
+    permissions:
+      contents: write # gh release create; only used for tags
+    env:
+      DRY_RUN: ${{ github.event_name == 'pull_request' }}
+      KEYS: ${{ github.workspace }}/../release-keys
+      OUT: ${{ github.workspace }}/../dist
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the build number counts commits
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        working-directory: core
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install XcodeGen and OpenSSL 3
+        run: brew install xcodegen openssl@3
+
+      - name: Version
+        run: |
+          PLANNED="$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' apps/macos/project.yml)"
+          if [ "$DRY_RUN" = true ]; then
+            VERSION="$PLANNED"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$VERSION" != "$PLANNED" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match MARKETING_VERSION $PLANNED in apps/macos/project.yml"
+              exit 1
+            fi
+          fi
+          # Sparkle compares build numbers, so they must only ever grow.
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+
+      - name: Sparkle tools (pinned, checksum verified)
+        run: echo "SPARKLE_BIN=$(scripts/sparkle-tools.sh)" >> "$GITHUB_ENV"
+
+      - name: Throwaway keys (dry run)
+        if: env.DRY_RUN == 'true'
+        env:
+          SPARKLE_ACCOUNT: tidemark-dry-run-${{ github.run_id }}
+        run: |
+          scripts/make-release-keys.sh "$KEYS"
+          echo "EXPECT_SHA1=$(/opt/homebrew/opt/openssl@3/bin/openssl x509 -in "$KEYS/signing-cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')" >> "$GITHUB_ENV"
+
+      - name: Release keys
+        if: env.DRY_RUN != 'true'
+        env:
+          RELEASE_P12: ${{ secrets.RELEASE_P12 }}
+          RELEASE_P12_PASSWORD: ${{ secrets.RELEASE_P12_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          RELEASE_CERT_SHA1: ${{ vars.RELEASE_CERT_SHA1 }}
+        run: |
+          for v in RELEASE_P12 RELEASE_P12_PASSWORD SPARKLE_PRIVATE_KEY RELEASE_CERT_SHA1; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set (see scripts/make-release-keys.sh)"; exit 1; }
+          done
+          mkdir -p "$KEYS" && chmod 700 "$KEYS"
+          echo "$RELEASE_P12" | base64 -D > "$KEYS/signing.p12"
+          printf '%s' "$RELEASE_P12_PASSWORD" > "$KEYS/signing.p12.password"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" > "$KEYS/sparkle-private-key"
+          echo "EXPECT_SHA1=$RELEASE_CERT_SHA1" >> "$GITHUB_ENV"
+
+      - name: Build, sign, verify, DMG
+        run: P12="$KEYS/signing.p12" P12_PASSWORD_FILE="$KEYS/signing.p12.password" scripts/release.sh
+
+      - name: The app can update itself
+        if: env.DRY_RUN != 'true'
+        run: |
+          MNT="$(mktemp -d)"
+          hdiutil attach "$OUT/Tidemark-$VERSION.dmg" -nobrowse -readonly -mountpoint "$MNT" -quiet
+          for key in SUFeedURL SUPublicEDKey; do
+            defaults read "$MNT/Tidemark.app/Contents/Info" "$key" >/dev/null 2>&1 \
+              || { echo "::error::The app has no $key: users of this version could never update. Add Sparkle first."; exit 1; }
+          done
+          hdiutil detach "$MNT" -quiet
+
+      - name: Sign the update and write the appcast
+        run: |
+          DMG="Tidemark-$VERSION.dmg"
+          ATTRS="$("$SPARKLE_BIN/sign_update" --ed-key-file "$KEYS/sparkle-private-key" "$OUT/$DMG")"
+          SIG="$(echo "$ATTRS" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')"
+          LEN="$(echo "$ATTRS" | sed -n 's/.*length="\([0-9]*\)".*/\1/p')"
+          [ -n "$SIG" ] && [ "$LEN" = "$(stat -f %z "$OUT/$DMG")" ] || { echo "::error::sign_update said: $ATTRS"; exit 1; }
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$DMG"
+          cat > "$OUT/appcast.xml" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Tidemark</title>
+              <item>
+                <title>Tidemark $VERSION</title>
+                <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+                <link>https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION</link>
+                <sparkle:version>$BUILD</sparkle:version>
+                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <enclosure url="$URL" length="$LEN" type="application/octet-stream" sparkle:edSignature="$SIG"/>
+              </item>
+            </channel>
+          </rss>
+          EOF
+          xmllint --noout "$OUT/appcast.xml"
+          # Check the signature against the public key, independently of Sparkle's tools.
+          if [ "$DRY_RUN" = true ]; then
+            PUB="$(cat "$KEYS/sparkle-public-key")"
+            O=/opt/homebrew/opt/openssl@3/bin/openssl
+            { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; echo "$PUB" | base64 -D; } > "$RUNNER_TEMP/pub.der"
+            echo "$SIG" | base64 -D > "$RUNNER_TEMP/sig.bin"
+            "$O" pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/pub.der" -keyform DER -rawin \
+              -in "$OUT/$DMG" -sigfile "$RUNNER_TEMP/sig.bin"
+          fi
+
+      - name: Upload dry-run result
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tidemark-dry-run
+          path: |
+            ${{ env.OUT }}/*.dmg
+            ${{ env.OUT }}/*.sha256
+            ${{ env.OUT }}/appcast.xml
+          retention-days: 7
+
+      - name: Publish the GitHub Release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A full (not pre-) release: the appcast URL .../releases/latest/download/appcast.xml only
+        # follows full releases.
+        run: >
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Tidemark $VERSION" --generate-notes
+          "$OUT/Tidemark-$VERSION.dmg" "$OUT/Tidemark-$VERSION.dmg.sha256" "$OUT/appcast.xml"
+
+      - name: Remove the keys
+        if: always()
+        run: rm -rf "$KEYS"
