@@ -11,7 +11,10 @@ Releases are built, signed and published by [`.github/workflows/release.yml`](..
 2. **Back the folder up** (an encrypted disk or a password manager).
    - If the certificate is lost, every user grants Full Disk Access again.
    - If the Sparkle key is lost, installed copies can no longer update themselves.
-3. Run the four `gh secret set` / `gh variable set` lines the script prints. They store the keys as repository secrets, and the certificate's SHA-1 as the `RELEASE_CERT_SHA1` variable. The workflow refuses to sign with any other certificate.
+3. Run the `gh secret set` / `gh variable set` lines the script prints. They store:
+   - the private keys as repository secrets
+   - the certificate's SHA-1 as the `RELEASE_CERT_SHA1` variable; the workflow refuses to sign with any other certificate
+   - the Sparkle public key as `SPARKLE_PUBLIC_KEY`, which goes into the app
 
 ## Every release
 1. Set `MARKETING_VERSION` in `apps/macos/project.yml` (for example `0.2.0`) and merge it to `main`.
@@ -36,5 +39,7 @@ Pull requests that change the release files run the same workflow as a dry run, 
 
 `scripts/release.sh` also runs locally with any `.p12`; see the comment at its top. It uses a temporary keychain and never touches your login keychain.
 
-## Before the first release
-The app does not contain Sparkle yet, so the workflow refuses to publish: users of a release without Sparkle could never update. Adding Sparkle to the app is the next roadmap item.
+## How updates reach users
+The app checks the appcast with [Sparkle](https://sparkle-project.org) and verifies each update against the public key built into it. `scripts/release.sh` refuses to build without that key, so no release can ship unable to update itself.
+
+Debug and contributor builds carry no key and never check.

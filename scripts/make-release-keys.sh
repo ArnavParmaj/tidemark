@@ -67,4 +67,5 @@ Then store them in GitHub (run these yourself):
   gh secret set RELEASE_P12_PASSWORD < "$OUT/signing.p12.password"
   gh secret set SPARKLE_PRIVATE_KEY < "$OUT/sparkle-private-key"
   gh variable set RELEASE_CERT_SHA1 --body "$SHA1"
+  gh variable set SPARKLE_PUBLIC_KEY --body "$PUB"
 EOF
