@@ -243,6 +243,8 @@ fn run_exe(exe: &Path, args: &[String], path_env: &str, timeout: Duration) -> (b
     let mut child = match Command::new(exe)
         .args(args)
         .env("PATH", path_env)
+        // brew updates itself before most commands: a clean-up must not change the install.
+        .env("HOMEBREW_NO_AUTO_UPDATE", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

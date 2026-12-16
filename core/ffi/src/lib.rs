@@ -221,6 +221,7 @@ pub fn history_add(
         rule_id,
         name,
         path,
+        trash_ino: history::ino(&trash_path),
         trash_path,
         bytes,
         command,
