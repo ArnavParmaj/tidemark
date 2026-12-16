@@ -5,6 +5,7 @@
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -248,6 +249,8 @@ fn run_exe(exe: &Path, args: &[String], path_env: &str, timeout: Duration) -> (b
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
+        // Own process group, so a timeout also stops programs the tool started (they hold the pipes).
+        .process_group(0)
         .spawn()
     {
         Ok(c) => c,
@@ -281,7 +284,8 @@ fn run_exe(exe: &Path, args: &[String], path_env: &str, timeout: Duration) -> (b
             Ok(Some(s)) => break Some(s),
             Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(50)),
             _ => {
-                let _ = child.kill();
+                // The group id is the child's pid (process_group(0) above).
+                unsafe { libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL) };
                 let _ = child.wait();
                 break None;
             }
@@ -390,6 +394,15 @@ mod tests {
             Duration::from_millis(300),
         );
         assert!(!ok && out.starts_with("Stopped") && t.elapsed() < Duration::from_secs(3));
+        // A program the tool started holds the pipes open: it must be stopped too.
+        let t = Instant::now();
+        let (ok, out) = run_exe(
+            Path::new("/bin/sh"),
+            &["-c".into(), "sleep 30 & sleep 30".into()],
+            p,
+            Duration::from_millis(300),
+        );
+        assert!(!ok && out.starts_with("Stopped") && t.elapsed() < Duration::from_secs(5));
         // Never a shell or anything off the allowlist.
         let home = Path::new("/nonexistent");
         let r = run_command(

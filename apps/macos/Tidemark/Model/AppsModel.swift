@@ -53,17 +53,20 @@ final class AppsModel {
         loading = true
         let dirs = appDirs, home = home, test = cleanup.testHome
         Task {
-            apps = AppsModel.listApps(in: dirs)
-            let paths = apps.map(\.path)
-            let (sizes, casks) = await Task.detached {
-                (paths.map { allocSize(path: $0) }, test ? [] : brewCasks(home: home))
+            // Info.plists and Spotlight lookups are slow: off the main actor with the sizing.
+            var list = await Task.detached {
+                var list = AppsModel.listApps(in: dirs)
+                let byPath = Dictionary(
+                    (test ? [] : brewCasks(home: home)).map { ($0.appPath, $0.token) },
+                    uniquingKeysWith: { a, _ in a })
+                for i in list.indices {
+                    list[i].bytes = allocSize(path: list[i].path)
+                    list[i].cask = byPath[list[i].path]
+                }
+                return list
             }.value
-            let byPath = Dictionary(casks.map { ($0.appPath, $0.token) }, uniquingKeysWith: { a, _ in a })
-            for i in apps.indices {
-                apps[i].bytes = sizes[i]
-                apps[i].cask = byPath[apps[i].path]
-            }
-            apps.sort { ($0.bytes ?? 0) > ($1.bytes ?? 0) }
+            list.sort { ($0.bytes ?? 0) > ($1.bytes ?? 0) }
+            apps = list
             loading = false
         }
     }
