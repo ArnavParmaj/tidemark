@@ -54,7 +54,7 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [ ] Usability test with 3 beginners and 3 developers (spec §6 success criteria)
 
 ## v1 (after 0.1)
-- [ ] Memory and background usage (simulators, Docker VM, Ollama); graceful quit by default, force quit only for apps that do not quit
+- [x] Memory and background usage (simulators, Docker VM, Ollama); graceful quit by default, force quit only for apps that do not quit
 - [ ] iOS backups, Mail and Messages attachments (FDA; iOS backups need an extra confirmation)
 - [ ] Docker and AI models (Ollama, Hugging Face)
 - [ ] Menu bar indicator with popover (top RAM users, stop actions) and optional low-space reminder

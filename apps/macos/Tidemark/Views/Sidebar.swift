@@ -48,6 +48,10 @@ struct Sidebar: View {
                         meter: nil, selected: model.section == .apps) {
                 model.section = .apps
             }
+            LocationRow(icon: "memorychip", title: "Memory", subtitle: "what is running now",
+                        meter: nil, selected: model.section == .memory) {
+                model.section = .memory
+            }
             LocationRow(icon: "clock.arrow.circlepath", title: "History", subtitle: "put back from the Trash",
                         meter: nil, selected: model.section == .history) {
                 model.section = .history

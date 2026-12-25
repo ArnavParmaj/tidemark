@@ -163,6 +163,12 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - Swift: `@MainActor @Observable AppModel`. Scan progress arrives as an `AsyncStream` and is throttled before updating the UI. Heavy queries (layout, filters) run off the main actor.
 - Swift 6 language mode with strict concurrency.
 
+### Memory screen (v1)
+- `MemoryModel` reads the user's own processes with `libproc` (`ri_phys_footprint`, the figure Activity Monitor shows) every 3 s, only while the screen is open. Other users' and core macOS processes can't be read without root, so they are not listed.
+- Helpers and virtual machines count towards the app macOS holds responsible for them. That lookup is a private function, loaded at run time; without it, helpers become rows of their own.
+- `MemoryModel.rows` alone decides what can be stopped: simulators (`simctl shutdown`), Docker (`docker desktop stop`), Ollama's loaded models (`ollama stop`) and apps the user opened. Everything else has no action. Force quit needs a quit request that was ignored for 10 s.
+- `ollama ps` runs only while Ollama is running: the command starts Ollama otherwise.
+
 ## 10. Testing strategy
 
 | Layer | What | How |
