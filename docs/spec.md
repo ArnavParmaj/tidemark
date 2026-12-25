@@ -56,10 +56,13 @@ A free, open-source Mac app (Windows later) that shows you what is using your di
 6. **Undo log** with restore from Trash (section 4).
 
 ### v1 (Decided: all four extras)
-- **RAM and background usage**: booted simulators, Docker VM, Ollama runner, other large processes, each with a plain-language explanation and a safe stop action (`xcrun simctl shutdown`, quit the app). Never kill system processes.
+- **RAM and background usage**: booted simulators, Docker VM, Ollama runner, other large processes, each with a plain-language explanation and a safe stop action (`xcrun simctl shutdown`, Docker/Ollama's own stop command, or a graceful quit request to the app). Never kill system processes.
+  - **Graceful quit is the default.** Force quit is never offered up front.
+  - **Force quit only if the app is stubborn**: it is still running after a graceful quit request and a wait (default 10 s). Then offer force quit with a second confirmation that says unsaved work may be lost. Not offered for processes Tidemark cannot identify as a user app.
 - **Backups and attachments**: iOS/iPadOS device backups (`~/Library/Application Support/MobileSync/Backup`), Mail attachments, Messages attachments. Needs FDA. Highest caution tier.
 - **Docker and AI models**: Docker images, containers, volumes and build cache through the `docker` CLI; Ollama models through `ollama list` / `ollama rm`; Hugging Face cache (`~/.cache/huggingface`).
 - **Menu bar and reminders**: free-space indicator; optional reminder when free space drops below a threshold. Off by default.
+  - Menu bar popover (no full app window needed) lists the top RAM users with the same explanation and stop actions as the main app. Every stop asks for confirmation.
 - Incremental rescans using FSEvents.
 
 ### Later
