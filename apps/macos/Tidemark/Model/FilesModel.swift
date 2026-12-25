@@ -5,7 +5,7 @@ import Observation
 /// for you; removal goes through the Clean Up review, Trash and History.
 @MainActor @Observable
 final class FilesModel {
-    enum Tab: String, CaseIterable, Identifiable { case large = "Large", old = "Old", duplicates = "Duplicates"; var id: Self { self } }
+    enum Tab: String, CaseIterable, Identifiable { case large = "Large", old = "Old", duplicates = "Duplicates", backups = "Device Backups"; var id: Self { self } }
 
     struct OldFile: Identifiable {
         var id: String { file.path }

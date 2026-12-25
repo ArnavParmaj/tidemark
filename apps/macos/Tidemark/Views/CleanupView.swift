@@ -179,6 +179,8 @@ struct ReviewSheet: View {
         let c = model.cleanup
         let items = c.reviewItems
         let ok = items.filter { c.problems[$0.id] == nil }
+        let backup = ok.first { $0.backup }
+        @Bindable var bindable = c
         return VStack(alignment: .leading, spacing: 0) {
             Text("Review").font(Theme.sans(22, .semibold)).tracking(-0.6)
             Text("Exactly what will happen. Nothing has changed yet.").font(Theme.sans(13)).foregroundStyle(Theme.ink2)
@@ -210,11 +212,15 @@ struct ReviewSheet: View {
             }
             Text("Items moved to the Trash can be put back until you empty it; that is also when their space is freed.")
                 .font(Theme.sans(11.5)).foregroundStyle(Theme.ink3).padding(.top, 12)
+            if let backup {
+                Toggle("I understand: without this backup, I can't restore “\(backup.title)” from this Mac.", isOn: $bindable.understood)
+                    .toggleStyle(.checkbox).font(Theme.sans(13, .medium)).padding(.top, 12)
+            }
             HStack {
                 Spacer()
                 Button("Cancel") { c.reviewing = false }.buttonStyle(PlainPill()).keyboardShortcut(.cancelAction)
                 Button("Clean Up \(Bytes.text(ok.reduce(0) { $0 + $1.bytes }))") { c.clean() }
-                    .buttonStyle(InkButton()).disabled(ok.isEmpty)
+                    .buttonStyle(InkButton()).disabled(ok.isEmpty || (backup != nil && !c.understood))
             }
             .padding(.top, 12)
         }

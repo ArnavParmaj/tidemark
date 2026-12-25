@@ -174,18 +174,21 @@ struct EmptyState: View {
 
 /// Primary button: ink fill, presses down on click.
 struct InkButton: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.sans(13.5, .semibold))
             .padding(.horizontal, 18).frame(height: 36)
             .foregroundStyle(Theme.paper)
             .background(Theme.ink, in: .rect(cornerRadius: 9))
+            .opacity(isEnabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
 struct PlainPill: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.sans(13.5, .semibold))
@@ -193,6 +196,7 @@ struct PlainPill: ButtonStyle {
             .foregroundStyle(Theme.ink)
             .background(Theme.paper, in: .rect(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.line))
+            .opacity(isEnabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }

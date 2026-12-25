@@ -27,6 +27,8 @@ struct CleanItem: Identifiable, Hashable {
     var admin = false
     /// Duplicates: the copy that stays, by path and file number. Refused if it changed.
     var keep: (path: String, ino: UInt64)? = nil
+    /// iPhone and iPad backups: need the extra "I understand" tick.
+    var backup = false
     var undoable: Bool { command.isEmpty }
 }
 
@@ -74,6 +76,8 @@ final class CleanupModel {
     private let uninstaller = Uninstaller()
     private var planIDs: [String: UInt32] = [:]
     var problems: [String: String] = [:]
+    /// The extra tick for backups, asked again in every review.
+    var understood = false
     var running = false
     var current = ""
     var outcomes: [CleanOutcome]?
@@ -155,6 +159,7 @@ final class CleanupModel {
     func review(_ items: [CleanItem], afterClean: @escaping (Set<String>) -> Void) {
         outcomes = nil
         problems = [:]
+        understood = false
         reviewItems = items
         self.afterClean = afterClean
         for p in scanner.prepare(ids: items.compactMap(\.findingID)) {
@@ -167,6 +172,8 @@ final class CleanupModel {
             planIDs[item.id] = id
             let app = item.requiresNotRunning.first ?? ""
             if let e = uninstaller.prepare(id: id, path: path, root: root, bundleId: app, bytes: item.bytes) {
+                problems[item.id] = e
+            } else if item.backup, let e = BackupsModel.refusal(path) {
                 problems[item.id] = e
             }
         }
@@ -201,6 +208,10 @@ final class CleanupModel {
         let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
         if let id = item.findingID, let e = scanner.check(id: id, running: running) { return fail(item, e) }
         if let id = planIDs[item.id], let e = uninstaller.check(id: id, running: running) { return fail(item, e) }
+        if item.backup {
+            guard understood else { return fail(item, "You didn't confirm that you understand what this removes.") }
+            if let e = BackupsModel.refusal(item.path ?? "") { return fail(item, e) }
+        }
         if let k = item.keep {
             var st = stat()
             if lstat(k.path, &st) != 0 || UInt64(st.st_ino) != k.ino {
