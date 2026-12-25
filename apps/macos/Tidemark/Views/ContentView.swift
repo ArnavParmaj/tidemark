@@ -20,6 +20,8 @@ struct ContentView: View {
                 FilesView()
             } else if model.section == .apps {
                 AppsView()
+            } else if model.section == .memory {
+                MemoryView()
             } else {
             HStack(spacing: 0) {
                 ZStack {

@@ -45,6 +45,7 @@ final class AppModel {
     let cleanup: CleanupModel
     let apps: AppsModel
     let files: FilesModel
+    let memory = MemoryModel()
     private var poll: Timer?
 
     var phase: Phase = .idle
@@ -66,7 +67,7 @@ final class AppModel {
     var chartTreemap = false
     var ledgerTab: LedgerTab = .folders
     var section: Section = .map
-    enum Section: Hashable { case map, cleanup, files, apps, history }
+    enum Section: Hashable { case map, cleanup, files, apps, memory, history }
     enum LedgerTab: Hashable { case folders, categories }
 
     var focus: NodeInfo? { focusChain.last }
