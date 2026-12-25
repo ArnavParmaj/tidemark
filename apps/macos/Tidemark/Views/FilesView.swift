@@ -12,17 +12,20 @@ struct FilesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Your Files").font(Theme.sans(28, .semibold)).tracking(-1)
-                    Text("Big, forgotten and duplicate files in \(tilde(f.root, home: f.home)). Look before you remove: these are yours, not caches.")
+                    Text("Big, forgotten and duplicate files \(f.root.isEmpty ? "on this Mac" : "in " + tilde(f.root, home: f.home)). Look before you remove: these are yours, not caches.")
                         .font(Theme.sans(14)).foregroundStyle(Theme.ink2).padding(.top, 6).padding(.bottom, 14)
                     Picker("", selection: $f.tab) { ForEach(FilesModel.Tab.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 300).padding(.bottom, 14)
-                    if model.phase != .done {
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 420).padding(.bottom, 14)
+                    if f.tab == .backups {
+                        BackupsList()
+                    } else if model.phase != .done {
                         Text("Scan first: the lists come from the last scan.").font(Theme.sans(13)).foregroundStyle(Theme.ink2)
                     } else {
                         switch f.tab {
                         case .large: largeList(f)
                         case .old: oldList(f)
                         case .duplicates: dupList(f)
+                        case .backups: EmptyView()
                         }
                     }
                 }
@@ -30,6 +33,15 @@ struct FilesView: View {
                 .frame(maxWidth: 780, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
+            if f.tab != .backups { footer(f) }
+        }
+        .quickLookPreview($preview)
+        .onAppear { if model.phase == .done { f.appear() } }
+        .onChange(of: model.phase) { if model.phase == .done { f.appear() } }
+    }
+
+    private func footer(_ f: FilesModel) -> some View {
+        VStack(spacing: 0) {
             Divider()
             HStack {
                 if f.allCopiesTicked {
@@ -43,9 +55,6 @@ struct FilesView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .quickLookPreview($preview)
-        .onAppear { if model.phase == .done { f.appear() } }
-        .onChange(of: model.phase) { if model.phase == .done { f.appear() } }
     }
 
     @ViewBuilder private func largeList(_ f: FilesModel) -> some View {

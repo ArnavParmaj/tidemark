@@ -45,6 +45,7 @@ final class AppModel {
     let cleanup: CleanupModel
     let apps: AppsModel
     let files: FilesModel
+    let backups: BackupsModel
     let memory = MemoryModel()
     private var poll: Timer?
 
@@ -88,6 +89,7 @@ final class AppModel {
         cleanup = CleanupModel(scanner: first)
         apps = AppsModel(cleanup: cleanup)
         files = FilesModel(cleanup: cleanup)
+        backups = BackupsModel(cleanup: cleanup)
         refreshCapacity()
         if cleanup.testHome { startScan(.folder(URL(fileURLWithPath: cleanup.home))) }
     }
