@@ -57,7 +57,7 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] Memory and background usage (simulators, Docker VM, Ollama); graceful quit by default, force quit only for apps that do not quit
 - [x] iOS backups (FDA; extra confirmation)
 - [x] Mail and Messages attachments (FDA; Messages is look-only)
-- [ ] Docker and AI models (Ollama, Hugging Face)
+- [x] Docker and AI models (Ollama, Hugging Face)
 - [ ] Menu bar indicator with popover (top RAM users, stop actions) and optional low-space reminder
 - [ ] Incremental rescans with FSEvents
 

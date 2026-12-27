@@ -1,0 +1,2 @@
+match = ["home/.cache/huggingface/hub"]
+no_match = ["home/.cache/huggingface/token"]

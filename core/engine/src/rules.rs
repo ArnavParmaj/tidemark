@@ -105,6 +105,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "homebrew.toml",
         include_str!("../../../rules/homebrew.toml"),
     ),
+    (
+        "huggingface.toml",
+        include_str!("../../../rules/huggingface.toml"),
+    ),
     ("node.toml", include_str!("../../../rules/node.toml")),
     ("python.toml", include_str!("../../../rules/python.toml")),
     ("rust.toml", include_str!("../../../rules/rust.toml")),
