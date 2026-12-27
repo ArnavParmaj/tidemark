@@ -15,9 +15,11 @@ struct FilesView: View {
                     Text("Big, forgotten and duplicate files \(f.root.isEmpty ? "on this Mac" : "in " + tilde(f.root, home: f.home)). Look before you remove: these are yours, not caches.")
                         .font(Theme.sans(14)).foregroundStyle(Theme.ink2).padding(.top, 6).padding(.bottom, 14)
                     Picker("", selection: $f.tab) { ForEach(FilesModel.Tab.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 420).padding(.bottom, 14)
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 540).padding(.bottom, 14)
                     if f.tab == .backups {
                         BackupsList()
+                    } else if f.tab == .attachments {
+                        AttachmentsList(preview: $preview)
                     } else if model.phase != .done {
                         Text("Scan first: the lists come from the last scan.").font(Theme.sans(13)).foregroundStyle(Theme.ink2)
                     } else {
@@ -25,7 +27,7 @@ struct FilesView: View {
                         case .large: largeList(f)
                         case .old: oldList(f)
                         case .duplicates: dupList(f)
-                        case .backups: EmptyView()
+                        case .backups, .attachments: EmptyView()
                         }
                     }
                 }
@@ -33,25 +35,32 @@ struct FilesView: View {
                 .frame(maxWidth: 780, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            if f.tab != .backups { footer(f) }
+            switch f.tab {
+            case .backups: EmptyView()
+            case .attachments:
+                let a = model.attachments
+                footer(count: a.selected.count, bytes: a.selectedBytes) { a.review() }
+            default:
+                footer(count: f.selected.count, bytes: f.selectedBytes, blocked: f.allCopiesTicked) { f.review() }
+            }
         }
         .quickLookPreview($preview)
         .onAppear { if model.phase == .done { f.appear() } }
         .onChange(of: model.phase) { if model.phase == .done { f.appear() } }
     }
 
-    private func footer(_ f: FilesModel) -> some View {
+    private func footer(count: Int, bytes: UInt64, blocked: Bool = false, review: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             Divider()
             HStack {
-                if f.allCopiesTicked {
+                if blocked {
                     Text("Leave at least one copy of each file unticked.").font(Theme.sans(13)).foregroundStyle(.orange)
                 } else {
-                    Text(f.selected.isEmpty ? "Tick what you want to remove." : "\(f.selected.count) selected · \(Bytes.text(f.selectedBytes))")
+                    Text(count == 0 ? "Tick what you want to remove." : "\(count) selected · \(Bytes.text(bytes))")
                         .font(Theme.sans(13)).foregroundStyle(Theme.ink2)
                 }
                 Spacer()
-                Button("Review…") { f.review() }.buttonStyle(InkButton()).disabled(f.selected.isEmpty || f.allCopiesTicked)
+                Button("Review…", action: review).buttonStyle(InkButton()).disabled(count == 0 || blocked)
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
@@ -65,7 +74,7 @@ struct FilesView: View {
         .frame(width: 180).padding(.bottom, 10)
         if let files = f.large {
             if files.isEmpty { empty("No files this big.") }
-            ForEach(files, id: \.path) { row($0, f, detail: "Changed \(date($0.mtime))") }
+            ForEach(files, id: \.path) { row($0, f, detail: "Changed \(FileRow.date($0.mtime))") }
         } else { ProgressView().controlSize(.small) }
     }
 
@@ -114,23 +123,39 @@ struct FilesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(g.count) copies · frees up to \(Bytes.text(g.dropFirst().reduce(0) { $0 + $1.bytes }))")
                         .font(Theme.sans(12, .semibold)).foregroundStyle(Theme.ink2).padding(.top, 10)
-                    ForEach(g, id: \.path) { row($0, f, detail: "Changed \(date($0.mtime))") }
+                    ForEach(g, id: \.path) { row($0, f, detail: "Changed \(FileRow.date($0.mtime))") }
                 }
             }
         }
     }
 
     private func row(_ file: YourFile, _ f: FilesModel, detail: String) -> some View {
-        let id = "file:" + file.path
+        @Bindable var f = f
+        return FileRow(file: file, detail: detail, ticked: $f.selected.contains("file:" + file.path), preview: $preview)
+    }
+
+    private func empty(_ s: String) -> some View { Text(s).font(Theme.sans(12.5)).foregroundStyle(Theme.ink3) }
+}
+
+/// One of the user's files: tick (if it can be removed), name, folder, size, Quick Look, Finder.
+struct FileRow: View {
+    @Environment(AppModel.self) private var model
+    let file: YourFile
+    let detail: String
+    var ticked: Binding<Bool>?
+    @Binding var preview: URL?
+
+    var body: some View {
         let url = URL(fileURLWithPath: file.path)
-        return HStack(spacing: 10) {
-            Toggle(isOn: Binding(get: { f.selected.contains(id) },
-                                 set: { if $0 { f.selected.insert(id) } else { f.selected.remove(id) } })) { EmptyView() }
-                .toggleStyle(.checkbox).labelsHidden().accessibilityLabel("Remove \(url.lastPathComponent)")
+        HStack(spacing: 10) {
+            if let ticked {
+                Toggle(isOn: ticked) { EmptyView() }
+                    .toggleStyle(.checkbox).labelsHidden().accessibilityLabel("Remove \(url.lastPathComponent)")
+            }
             Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(url.lastPathComponent).font(Theme.sans(13, .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                Text(tilde((file.path as NSString).deletingLastPathComponent, home: f.home) + " · " + detail)
+                Text(tilde((file.path as NSString).deletingLastPathComponent, home: model.cleanup.home) + " · " + detail)
                     .font(Theme.sans(11)).foregroundStyle(Theme.ink3).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
@@ -144,6 +169,5 @@ struct FilesView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
-    private func empty(_ s: String) -> some View { Text(s).font(Theme.sans(12.5)).foregroundStyle(Theme.ink3) }
-    private func date(_ t: Int64) -> String { Date(timeIntervalSince1970: TimeInterval(t)).formatted(date: .abbreviated, time: .omitted) }
+    static func date(_ t: Int64) -> String { Date(timeIntervalSince1970: TimeInterval(t)).formatted(date: .abbreviated, time: .omitted) }
 }
