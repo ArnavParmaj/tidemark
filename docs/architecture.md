@@ -169,6 +169,11 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - `MemoryModel.rows` alone decides what can be stopped: simulators (`simctl shutdown`), Docker (`docker desktop stop`), Ollama's loaded models (`ollama stop`) and apps the user opened. Everything else has no action. Force quit needs a quit request that was ignored for 10 s.
 - `ollama ps` runs only while Ollama is running: the command starts Ollama otherwise.
 
+### Device backups (v1)
+- `BackupsModel` lists the folders in `~/Library/Application Support/MobileSync/Backup` and reads only `Info.plist`, `Manifest.plist` and `Status.plist` at the top of each. A folder it may not read shows as locked, never as empty; a linked backup folder is not followed.
+- Removal is one backup per review, to the Trash, with an "I understand" tick that `CleanupModel.clean` enforces as well as the button.
+- Refused while `AppleMobileBackup` (or `idevicebackup2`) runs, and for backups whose `SnapshotState` is not `finished`. Both are checked again right before the move.
+
 ## 10. Testing strategy
 
 | Layer | What | How |
