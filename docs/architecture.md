@@ -174,6 +174,11 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - Removal is one backup per review, to the Trash, with an "I understand" tick that `CleanupModel.clean` enforces as well as the button.
 - Refused while `AppleMobileBackup` (or `idevicebackup2`) runs, and for backups whose `SnapshotState` is not `finished`. Both are checked again right before the move.
 
+### Mail and Messages attachments (v1)
+- `AttachmentsModel` lists the 200 largest files in Mail's `Mail Downloads` folder and in `~/Library/Messages/Attachments`, by name, size and date only. Without Full Disk Access it doesn't touch either folder.
+- Only Mail's downloads can be removed: they are copies made when an attachment was opened. Mail must be quit first, and the review warns that edits made to a copy exist only there.
+- Messages' attachments, and those inside Mail's own store, have no remove action: they may be the only copy, and the apps' databases point at them.
+
 ## 10. Testing strategy
 
 | Layer | What | How |
