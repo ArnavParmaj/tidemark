@@ -49,7 +49,10 @@ struct RingChart: View {
             .onAppear { aspectChanged(geo.size) }
             .onChange(of: geo.size) { _, s in aspectChanged(s) }
         }
-        .onAppear { sync() }
+        .onAppear {
+            state.mode.jump(model.chartTreemap ? 1 : 0) // coming back from another screen starts with a new state
+            sync()
+        }
         .onChange(of: model.layoutVersion) { sync() }
         .onChange(of: model.chartTreemap) { _, t in state.setMode(t) }
         // A paused TimelineView keeps its last frame; wake it so the highlight is drawn.
@@ -116,7 +119,7 @@ struct RingChart: View {
 
     /// Wedge and rectangle as matched point lists (outer arc ↔ top edge, inner arc ↔ bottom edge).
     private func outline(_ g: Geo, _ t: Double) -> Path {
-        let n = 16
+        let n = max(16, Int((g.a1 - g.a0) / 0.05)) // a wide arc needs more points to look round
         var p = Path()
         func pt(_ u: Double, _ r: Double, _ y: Double) -> CGPoint {
             let a = g.a0 + (g.a1 - g.a0) * u
