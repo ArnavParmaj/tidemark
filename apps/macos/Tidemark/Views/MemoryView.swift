@@ -13,7 +13,7 @@ struct MemoryView: View {
                     .font(Theme.sans(14)).foregroundStyle(Theme.ink2).padding(.top, 6).padding(.bottom, 18)
                     .fixedSize(horizontal: false, vertical: true)
                 if !m.loaded { ProgressView().controlSize(.small) }
-                ForEach(m.rows) { MemoryRow(row: $0) }
+                ForEach(m.rows) { MemoryRow(memory: m, row: $0) }
                 if m.loaded {
                     Text("Not listed: anything under \(memoryText(MemoryModel.smallest)), and the core of macOS, which only an administrator can read.")
                         .font(Theme.sans(12)).foregroundStyle(Theme.ink3).padding(.top, 14)
@@ -37,25 +37,26 @@ struct MemoryView: View {
     }
 }
 
-private struct MemoryRow: View {
-    @Environment(AppModel.self) private var model
+struct MemoryRow: View {
+    let memory: MemoryModel
     let row: MemoryModel.Row
 
     var body: some View {
-        let m = model.memory
+        let m = memory
         let stubborn = m.stubborn[row.id] != nil
         HStack(spacing: 10) {
             icon.frame(width: 28, height: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                Text(explain(m.models)).font(Theme.sans(11.5)).foregroundStyle(Theme.ink3).fixedSize(horizontal: false, vertical: true)
+                Text(explain(m.models)).font(Theme.sans(11.5)).foregroundStyle(Theme.ink3)
+                    .lineLimit(3).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
                 if stubborn {
                     Text("Still running. It may be waiting for you, for example to save a document.")
-                        .font(Theme.sans(11.5)).foregroundStyle(.orange)
+                        .font(Theme.sans(11.5)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
-                if let e = m.errors[row.id] { Text(e).font(Theme.sans(11.5)).foregroundStyle(.red).lineLimit(3) }
+                if let e = m.errors[row.id] { Text(e).font(Theme.sans(11.5)).foregroundStyle(.red).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(memoryText(row.bytes)).font(Theme.mono(13)).foregroundStyle(Theme.ink)
             ZStack(alignment: .trailing) { // keeps its width without a button, so sizes line up
                 if m.stopping.contains(row.id) {
@@ -110,7 +111,7 @@ private struct MemoryRow: View {
     }
 }
 
-private extension MemoryModel.Stop {
+extension MemoryModel.Stop {
     var question: String {
         switch kind {
         case .simulator: "Shut down \(name)?"

@@ -75,7 +75,7 @@ struct ContentView: View {
         guard escMonitor == nil else { return }
         escMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] e in
             guard e.keyCode == 53, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
-                  e.window?.attachedSheet == nil, NSApp.keyWindow?.isSheet != true,
+                  MainWindow.matches(e.window), e.window?.attachedSheet == nil, NSApp.keyWindow?.isSheet != true,
                   model.section == .map, model.focusChain.count > 1 else { return e }
             model.zoomOut()
             return nil
