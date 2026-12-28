@@ -169,6 +169,11 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - `MemoryModel.rows` alone decides what can be stopped: simulators (`simctl shutdown`), Docker (`docker desktop stop`), Ollama's loaded models (`ollama stop`) and apps the user opened. Everything else has no action. Force quit needs a quit request that was ignored for 10 s.
 - `ollama ps` runs only while Ollama is running: the command starts Ollama otherwise.
 
+### Menu bar (v1)
+- `FreeSpace` reads the startup disk's free space once a minute, only while the indicator or the reminder is on. It is separate from `AppModel.capacityFree`, which must stay as it was at the scan or the chart's numbers drift.
+- The popover has its own `MemoryModel`, so a question asked there doesn't also open in the window. It asks inside the popover, because an alert would take the focus and close it.
+- The reminder uses `UserNotifications`. macOS 27 also asks for permission for self-signed builds, but refuses any app that runs from a temporary folder without asking. When notifications are refused, Settings says so; the menu bar icon and popover also show low space, if the indicator is on.
+
 ### Device backups (v1)
 - `BackupsModel` lists the folders in `~/Library/Application Support/MobileSync/Backup` and reads only `Info.plist`, `Manifest.plist` and `Status.plist` at the top of each. A folder it may not read shows as locked, never as empty; a linked backup folder is not followed.
 - Removal is one backup per review, to the Trash, with an "I understand" tick that `CleanupModel.clean` enforces as well as the button.

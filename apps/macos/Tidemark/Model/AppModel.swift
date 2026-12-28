@@ -48,6 +48,9 @@ final class AppModel {
     let backups: BackupsModel
     let attachments: AttachmentsModel
     let memory = MemoryModel()
+    /// The menu bar popover's own, so a question asked there doesn't also open in the window.
+    let menuMemory = MemoryModel()
+    let freeSpace = FreeSpace()
     private var poll: Timer?
 
     var phase: Phase = .idle
@@ -93,16 +96,12 @@ final class AppModel {
         backups = BackupsModel(cleanup: cleanup)
         attachments = AttachmentsModel(cleanup: cleanup)
         refreshCapacity()
+        freeSpace.start()
         if cleanup.testHome { startScan(.folder(URL(fileURLWithPath: cleanup.home))) }
     }
 
     func refreshCapacity() {
-        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-        if let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys) {
-            capacityTotal = UInt64(v.volumeTotalCapacity ?? 0)
-            // Like Finder: space macOS can purge on its own counts as free.
-            capacityFree = UInt64(max(0, v.volumeAvailableCapacityForImportantUsage ?? 0))
-        }
+        if let c = FreeSpace.capacity() { (capacityTotal, capacityFree) = c }
     }
 
     // MARK: Scanning

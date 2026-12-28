@@ -63,6 +63,13 @@ final class MemoryModel {
 
     init(quitWait: Duration = .seconds(10)) { self.quitWait = quitWait }
 
+    /// The biggest rows, plus any the user is stopping or has to hear about.
+    func top(_ n: Int) -> [Row] {
+        rows.enumerated().filter { i, r in
+            i < n || stopping.contains(r.id) || stubborn[r.id] != nil || errors[r.id] != nil
+        }.map(\.element)
+    }
+
     // MARK: Reading
 
     func refresh() async {

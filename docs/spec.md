@@ -62,6 +62,7 @@ A free, open-source Mac app (Windows later) that shows you what is using your di
 - **Backups and attachments**: iOS/iPadOS device backups (`~/Library/Application Support/MobileSync/Backup`), Mail attachments, Messages attachments. Needs FDA. Highest caution tier.
 - **Docker and AI models**: Docker images, containers, volumes and build cache through the `docker` CLI; Ollama models through `ollama list` / `ollama rm`; Hugging Face cache (`~/.cache/huggingface`).
 - **Menu bar and reminders**: free-space indicator; optional reminder when free space drops below a threshold. Off by default.
+  - The reminder is a macOS notification, sent once per drop below 10, 20 (default), 50 or 100 GB, and again only after space has recovered. Both work only while Tidemark is open; its window can be closed.
   - Menu bar popover (no full app window needed) lists the top RAM users with the same explanation and stop actions as the main app. Every stop asks for confirmation.
 - Incremental rescans using FSEvents.
 

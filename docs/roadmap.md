@@ -58,7 +58,7 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] iOS backups (FDA; extra confirmation)
 - [x] Mail and Messages attachments (FDA; Messages is look-only)
 - [x] Docker and AI models (Ollama, Hugging Face)
-- [ ] Menu bar indicator with popover (top RAM users, stop actions) and optional low-space reminder
+- [x] Menu bar indicator with popover (top RAM users, stop actions) and optional low-space reminder
 - [ ] Incremental rescans with FSEvents
 
 ## Later

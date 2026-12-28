@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct TidemarkApp: App {
     @State private var model = AppModel()
+    @AppStorage(FreeSpace.indicatorKey) private var menuBar = false
 
     init() {
         // Bundled fonts (Space Grotesk, Geist Mono; SIL Open Font License).
@@ -13,7 +14,7 @@ struct TidemarkApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MainWindow.id) {
             ContentView()
                 .environment(model)
                 .onAppear {
@@ -40,12 +41,23 @@ struct TidemarkApp: App {
         }
 
         Settings {
-            SettingsView()
+            SettingsView(space: model.freeSpace)
         }
+
+        MenuBarExtra(isInserted: $menuBar) {
+            MenuBarView().environment(model)
+        } label: {
+            MenuBarLabel(space: model.freeSpace)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
 struct SettingsView: View {
+    let space: FreeSpace
+    @AppStorage(FreeSpace.indicatorKey) private var menuBar = false
+    @AppStorage(FreeSpace.remindKey) private var remind = false
+    @AppStorage(FreeSpace.limitKey) private var limit = FreeSpace.defaultLimit
     @AppStorage(Feedback.key) private var feedback = true
     @AppStorage(Feedback.hapticKey) private var haptics = Feedback.hapticStrength
     @AppStorage("onboarded") private var onboarded = true
@@ -64,6 +76,31 @@ struct SettingsView: View {
             .onChange(of: haptics) { _, s in Feedback.tick(strength: s) } // feel it while choosing
             Text("A tick when you move across the chart's main segments or zoom. Felt only on a Force Touch trackpad.")
                 .font(.caption).foregroundStyle(.secondary)
+            Section {
+                Toggle("Show free space in the menu bar", isOn: $menuBar)
+                    .onChange(of: menuBar) { Task { await space.refresh() } }
+                Toggle("Remind me when space runs low", isOn: $remind)
+                    .onChange(of: remind) {
+                        if !remind { UserDefaults.standard.removeObject(forKey: FreeSpace.remindedKey) } // on again starts afresh
+                        Task {
+                            if remind { await space.requestPermission() }
+                            await space.refresh()
+                        }
+                    }
+                if remind {
+                    Picker("When less is free than", selection: $limit) {
+                        ForEach([10, 20, 50, 100], id: \.self) { Text("\($0) GB").tag($0) }
+                    }
+                    .onChange(of: limit) { Task { await space.refresh() } }
+                    if space.blocked {
+                        Text("macOS is not letting Tidemark show notifications. Allow them in System Settings, under Notifications.")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                }
+                Text("Both work while Tidemark is open, also with its window closed.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .task { if remind { await space.requestPermission() } }
             Button("Show Welcome Again") { onboarded = false }
         }
         .formStyle(.grouped)
