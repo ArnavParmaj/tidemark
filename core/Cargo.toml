@@ -15,3 +15,8 @@ rayon = "1"
 # The engine walks millions of nodes; unoptimised it makes Debug app builds lag and scan slowly.
 [profile.dev.package.tidemark-engine]
 opt-level = 3
+
+# macOS 27's strip corrupts the macro libraries rustc loads while building ("mis-aligned LINKEDIT").
+# They never ship, so leave them unstripped.
+[profile.release.build-override]
+strip = "none"

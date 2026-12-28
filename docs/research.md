@@ -93,7 +93,7 @@ SIP is enabled [verified]. The sealed system volume (`/System`, `/usr` except `/
 - **Size metric**: show the **allocated size** (`ATTR_FILE_ALLOCSIZE`). For candidates the user might delete, also show the **private size** (`ATTR_CMNEXT_PRIVATESIZE`), labelled "frees about X". **[spike]** on cost.
 - **Hard links**: count each `(dev, inode)` once when `nlink > 1`. This is standard practice in `du`.
 - **iCloud dataless files**: the scanner must **never read file contents** and never open files. It only reads metadata. Treat entries with `SF_DATALESS` as size 0 on disk. **[spike]**: confirm that getting attributes does not trigger a download.
-- **Incremental updates**: FSEvents can mark folders as changed after a full scan, so a rescan revisits only those. Planned for v1, not the MVP.
+- **Incremental updates**: FSEvents can mark folders as changed after a full scan, so a rescan revisits only those. Planned for after v1.
 - **Memory**: a full scan can reach 2–5 million nodes. Store nodes in compact structs held in a contiguous array (parent index, name, size, flags), not one class per file. Load file names for small items lazily.
 
 ---
