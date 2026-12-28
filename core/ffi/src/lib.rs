@@ -13,6 +13,7 @@ use tidemark_engine::history::{self, Action};
 use tidemark_engine::layout::{Request, layout};
 use tidemark_engine::rules::{self, Disk, Method, Rule, Simple};
 use tidemark_engine::simulators;
+use tidemark_engine::tools::{self, Tool};
 use tidemark_engine::{Kind, NodeId, ROOT, Report, Scan, Tree};
 
 uniffi::setup_scaffolding!();
@@ -142,6 +143,70 @@ pub struct Scanner {
     scan: Mutex<Arc<Scan>>,
     done: Mutex<Option<Done>>,
     cleanup: Mutex<Cleanup>,
+}
+
+/// Something Docker or Ollama keeps, with the exact command that removes it.
+#[derive(uniffi::Record)]
+pub struct ToolItem {
+    pub rule_id: String,
+    /// The kind's name, for the group the item belongs to.
+    pub kind: String,
+    pub name: String,
+    pub bytes: u64,
+    pub tier: u8,
+    pub command: Vec<String>,
+    pub explain: String,
+    pub rebuild: String,
+}
+
+#[derive(uniffi::Record)]
+pub struct ToolReport {
+    pub installed: bool,
+    /// Why nothing is listed, when the tool could not be asked.
+    pub note: Option<String>,
+    pub items: Vec<ToolItem>,
+}
+
+fn report(name: &str, tool: Tool) -> ToolReport {
+    let (installed, note, items) = match tool {
+        Tool::NotInstalled => (false, None, vec![]),
+        Tool::NotRunning => (
+            true,
+            Some(format!("Open {name} to see what it holds.")),
+            vec![],
+        ),
+        Tool::Unusable(why) => (true, Some(why), vec![]),
+        Tool::Items(items) => (true, None, items),
+    };
+    ToolReport {
+        installed,
+        note,
+        items: items
+            .into_iter()
+            .map(|i| ToolItem {
+                rule_id: i.kind.rule_id.into(),
+                kind: i.kind.title.into(),
+                name: i.name,
+                bytes: i.bytes,
+                tier: i.kind.tier,
+                command: i.command,
+                explain: i.kind.explain.into(),
+                rebuild: i.kind.rebuild.into(),
+            })
+            .collect(),
+    }
+}
+
+/// What Docker holds that nothing uses. Never starts Docker.
+#[uniffi::export]
+pub fn docker_items(home: String) -> ToolReport {
+    report("Docker", tools::docker(home.as_ref()))
+}
+
+/// Ollama's models. Never starts Ollama.
+#[uniffi::export]
+pub fn ollama_models(home: String) -> ToolReport {
+    report("Ollama", tools::ollama(home.as_ref()))
 }
 
 /// Simulator runtimes and unavailable simulators on this Mac, from `xcrun simctl`.

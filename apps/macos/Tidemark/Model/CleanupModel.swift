@@ -29,6 +29,8 @@ struct CleanItem: Identifiable, Hashable {
     var keep: (path: String, ino: UInt64)? = nil
     /// iPhone and iPad backups: need the extra "I understand" tick.
     var backup = false
+    /// Your data, and hard or impossible to get back: a backup, or a command with no undo.
+    var needsTick: Bool { backup || (tier >= 3 && !undoable) }
     var undoable: Bool { command.isEmpty }
 }
 
@@ -67,6 +69,17 @@ final class CleanupModel {
     var groups: [Group] = []
     var simulators: [Group] = []
     var loadingSimulators = false
+
+    /// Docker or Ollama: what it holds, or why that can't be shown.
+    struct Tool: Identifiable {
+        let id: String
+        let note: String?
+        var groups: [Group]
+    }
+    var tools: [Tool] = []
+    private var loadingTools = false
+    /// Something was removed while the lists were loading, so what comes back may be out of date.
+    private var loadToolsAgain = false
     var selected: Set<String> = []
 
     /// Review sheet state: the items under review, and who to tell what was cleaned.
@@ -76,7 +89,7 @@ final class CleanupModel {
     private let uninstaller = Uninstaller()
     private var planIDs: [String: UInt32] = [:]
     var problems: [String: String] = [:]
-    /// The extra tick for backups, asked again in every review.
+    /// The extra tick for items that need one, asked again in every review.
     var understood = false
     var running = false
     var current = ""
@@ -92,7 +105,7 @@ final class CleanupModel {
         #endif
     }
 
-    var allItems: [CleanItem] { (groups + simulators).flatMap { $0.items + $0.leftovers } }
+    var allItems: [CleanItem] { (groups + simulators + tools.flatMap(\.groups)).flatMap { $0.items + $0.leftovers } }
     var selectedItems: [CleanItem] { allItems.filter { selected.contains($0.id) } }
     var selectedBytes: UInt64 { selectedItems.reduce(0) { $0 + $1.bytes } }
     var foundBytes: UInt64 { (groups + simulators).reduce(0) { $0 + $1.bytes } }
@@ -140,6 +153,48 @@ final class CleanupModel {
         }
     }
 
+    /// Asks Docker and Ollama what they hold, if they are running. Skipped for a test home: both
+    /// are always real.
+    func loadTools() {
+        guard !testHome else { return }
+        if loadingTools { loadToolsAgain = true; return }
+        loadingTools = true
+        let home = home, access = FullDiskAccess.granted
+        Task {
+            let found = await Task.detached {
+                // shortcut: Docker's standard place for its disk; ask Docker if people move it.
+                let raw = access ? allocSize(path: home + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw") : 0
+                let size = raw > 0 ? "Docker's disk file takes \(Bytes.text(raw)) on this Mac. " : ""
+                return [("Docker", dockerItems(home: home), size, "After a removal, it can take a while until macOS gets the space back."),
+                        ("Ollama", ollamaModels(home: home), "", "")]
+            }.value
+            tools = found.filter(\.1.installed).map { name, report, size, about in
+                let note = size + (report.note ?? (report.items.isEmpty ? "Nothing to remove." : about))
+                return Tool(id: name, note: note.isEmpty ? nil : note, groups: Self.toolGroups(report.items))
+            }
+            let ids = Set(tools.flatMap(\.groups).flatMap(\.items).map(\.id))
+            selected = selected.filter { !$0.hasPrefix("tool:") || ids.contains($0) }
+            loadingTools = false
+            if loadToolsAgain { loadToolsAgain = false; loadTools() }
+        }
+    }
+
+    /// One group per kind, in the order the engine lists them.
+    static func toolGroups(_ items: [ToolItem]) -> [Group] {
+        var out: [Group] = []
+        for t in items {
+            let item = CleanItem(id: "tool:" + t.command.joined(separator: " "), ruleID: t.ruleId, title: t.name, path: nil,
+                                 bytes: t.bytes, tier: t.tier, command: t.command, fallbackTrash: false, findingID: nil,
+                                 explain: t.explain, rebuild: t.rebuild, requiresNotRunning: [])
+            if let i = out.firstIndex(where: { $0.id == t.ruleId }) {
+                out[i].items.append(item)
+            } else {
+                out.append(Group(id: t.ruleId, title: t.kind, explain: t.explain, rebuild: t.rebuild, tier: t.tier, items: [item]))
+            }
+        }
+        return out
+    }
+
     // MARK: Review and clean
 
     /// The ticked Clean Up items.
@@ -151,6 +206,8 @@ final class CleanupModel {
             groups.removeAll { $0.items.isEmpty }
             for i in simulators.indices { simulators[i].leftovers.removeAll { done.contains($0.id) } }
             simulators.removeAll { $0.items.allSatisfy { done.contains($0.id) } }
+            // Removing a container can free its image and volumes, so ask again.
+            if done.contains(where: { $0.hasPrefix("tool:") }) { loadTools() }
         }
     }
 
@@ -208,10 +265,8 @@ final class CleanupModel {
         let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
         if let id = item.findingID, let e = scanner.check(id: id, running: running) { return fail(item, e) }
         if let id = planIDs[item.id], let e = uninstaller.check(id: id, running: running) { return fail(item, e) }
-        if item.backup {
-            guard understood else { return fail(item, "You didn't confirm that you understand what this removes.") }
-            if let e = BackupsModel.refusal(item.path ?? "") { return fail(item, e) }
-        }
+        if item.needsTick && !understood { return fail(item, "You didn't confirm that you understand what this removes.") }
+        if item.backup, let e = BackupsModel.refusal(item.path ?? "") { return fail(item, e) }
         if let k = item.keep {
             var st = stat()
             if lstat(k.path, &st) != 0 || UInt64(st.st_ino) != k.ino {

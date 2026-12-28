@@ -27,6 +27,12 @@ struct CleanupView: View {
                             ForEach(c.simulators) { GroupRow(group: $0) }
                         }
                     }
+                    ForEach(c.tools) { t in
+                        Text(t.id.uppercased()).font(Theme.sans(10.5, .semibold)).tracking(0.8).foregroundStyle(Theme.ink3)
+                            .padding(.top, 26).padding(.bottom, 4)
+                        if let note = t.note { Text(note).font(Theme.sans(12)).foregroundStyle(Theme.ink3).padding(.vertical, 6) }
+                        ForEach(t.groups) { GroupRow(group: $0) }
+                    }
                 }
                 .padding(.horizontal, 32).padding(.vertical, 28)
                 .frame(maxWidth: 780, alignment: .leading)
@@ -42,7 +48,9 @@ struct CleanupView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .onAppear { c.loadSimulators() }
+        .onAppear { c.loadSimulators(); c.loadTools() }
+        // Back from opening Docker or Ollama.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in c.loadTools() }
     }
 
     private var subtitle: String {
@@ -70,7 +78,8 @@ private struct GroupRow: View {
     var body: some View {
         let c = model.cleanup
         let byItem = group.tier >= 3
-        let hasPaths = group.items.first?.path != nil
+        // A simulator or the build cache is its own group: nothing more to list.
+        let listed = group.items.first?.path != nil || group.items.first?.title != group.title
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 10) {
                 if !byItem {
@@ -84,12 +93,12 @@ private struct GroupRow: View {
                 }
                 TierDot(tier: group.tier)
                 Text(group.title).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.ink)
-                if hasPaths && group.items.count > 1 {
+                if listed && group.items.count > 1 {
                     Text("\(group.items.count) items").font(Theme.mono(11)).foregroundStyle(Theme.ink3)
                 }
                 Spacer()
                 Text(Bytes.text(group.bytes)).font(Theme.mono(13)).foregroundStyle(Theme.ink)
-                if (hasPaths && !byItem) || !group.leftovers.isEmpty {
+                if (listed && !byItem) || !group.leftovers.isEmpty {
                     Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
                         Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0)).frame(width: 20, height: 20).contentShape(Rectangle())
@@ -104,7 +113,7 @@ private struct GroupRow: View {
                 if byItem { Text("Your data: tick each item on its own.").foregroundStyle(.orange) }
             }
             .font(Theme.sans(12)).padding(.leading, byItem ? 17 : 41)
-            if hasPaths && (open || byItem) {
+            if listed && (open || byItem) {
                 ForEach(group.items) { ItemLine(item: $0) }.padding(.top, 4)
             }
             if open && !group.leftovers.isEmpty {
@@ -179,7 +188,8 @@ struct ReviewSheet: View {
         let c = model.cleanup
         let items = c.reviewItems
         let ok = items.filter { c.problems[$0.id] == nil }
-        let backup = ok.first { $0.backup }
+        let ticks = ok.filter(\.needsTick)
+        let names = ticks.prefix(3).map(\.title).joined(separator: ", ") + (ticks.count > 3 ? " and \(ticks.count - 3) more" : "")
         @Bindable var bindable = c
         return VStack(alignment: .leading, spacing: 0) {
             Text("Review").font(Theme.sans(22, .semibold)).tracking(-0.6)
@@ -212,15 +222,16 @@ struct ReviewSheet: View {
             }
             Text("Items moved to the Trash can be put back until you empty it; that is also when their space is freed.")
                 .font(Theme.sans(11.5)).foregroundStyle(Theme.ink3).padding(.top, 12)
-            if let backup {
-                Toggle("I understand: without this backup, I can't restore “\(backup.title)” from this Mac.", isOn: $bindable.understood)
+            if !ticks.isEmpty {
+                Toggle(ticks[0].backup ? "I understand: without this backup, I can't restore “\(names)” from this Mac."
+                       : "I understand: this can't be undone. Removed for good: \(names).", isOn: $bindable.understood)
                     .toggleStyle(.checkbox).font(Theme.sans(13, .medium)).padding(.top, 12)
             }
             HStack {
                 Spacer()
                 Button("Cancel") { c.reviewing = false }.buttonStyle(PlainPill()).keyboardShortcut(.cancelAction)
                 Button("Clean Up \(Bytes.text(ok.reduce(0) { $0 + $1.bytes }))") { c.clean() }
-                    .buttonStyle(InkButton()).disabled(ok.isEmpty || (backup != nil && !c.understood))
+                    .buttonStyle(InkButton()).disabled(ok.isEmpty || (!ticks.isEmpty && !c.understood))
             }
             .padding(.top, 12)
         }

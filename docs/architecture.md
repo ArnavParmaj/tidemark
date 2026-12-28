@@ -179,6 +179,15 @@ method   = { command = ["uv", "cache", "clean"], fallback = "trash" }
 - Only Mail's downloads can be removed: they are copies made when an attachment was opened. Mail must be quit first, and the review warns that edits made to a copy exist only there.
 - Messages' attachments, and those inside Mail's own store, have no remove action: they may be the only copy, and the apps' databases point at them.
 
+### Docker, Ollama and Hugging Face (v1)
+- **Docker and Ollama** are a built-in matcher (`core/engine/src/tools.rs`), like simulators: their data is not separate files on this Mac. Neither tool is ever started just to list it.
+- **Exact items, not `prune`**: `docker image|container|volume rm` with the reviewed names, so nothing that appeared since is removed, and never with `--force`, so Docker's own refusal of anything in use is the last guard. Only the build cache uses `builder prune`.
+- **This Mac only**: a Docker context that isn't a local socket is refused, and every command names the context that was listed.
+- **One item per image or model, with all its names**: removing one of several names frees nothing. Image tags come from `docker image ls`, because `docker system df` shows only one; Ollama names with the same ID are one model.
+- Only what nothing uses is offered. A missing or unknown "in use" field offers nothing.
+- **Volumes and stopped containers are tier 3** and need the "I understand" tick (`CleanItem.needsTick`), as does anything of tier 3 without an undo.
+- **Hugging Face** is a TOML rule for the whole `hub` folder: newer versions share files between models in `hub/blobs`, so a single model's folder can't be removed on its own.
+
 ## 10. Testing strategy
 
 | Layer | What | How |

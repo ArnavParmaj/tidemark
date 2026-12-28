@@ -92,7 +92,7 @@ A free, open-source Mac app (Windows later) that shows you what is using your di
 | Method | Used for | Undo |
 |---|---|---|
 | **Move to Trash** (default) | Everything except pure caches with a native command | Restore from the in-app undo log until the Trash is emptied |
-| **Native clean command** | Caches owned by a tool: `uv cache clean`, `brew cleanup --prune=all`, `npm cache clean --force`, `xcrun simctl delete unavailable`, `xcrun simctl runtime delete`, `ollama rm`, `docker … prune` | No undo; labelled "rebuilds itself, can't be undone" |
+| **Native clean command** | Caches owned by a tool: `uv cache clean`, `brew cleanup --prune=all`, `npm cache clean --force`, `xcrun simctl delete unavailable`, `xcrun simctl runtime delete`, `ollama rm`, `docker … rm`, `docker builder prune` | No undo; labelled "rebuilds itself, can't be undone" |
 
 No permanent delete option in the app (Decided: Trash + native commands only).
 
@@ -181,8 +181,8 @@ Found by walking user folders (not `~/Library`). A folder is only flagged if a p
 
 Nested matches inside an already-matched folder are not listed separately. Each shows "last modified" so stale projects stand out. **Decided:** show all, sorted by staleness; projects modified in the last 14 days get an "active" label.
 
-### AI models and Docker (v1, tier 2)
-Ollama (`ollama list` → `ollama rm`), Hugging Face (`~/.cache/huggingface/hub/*`, Trash), Docker (`docker system df` → `docker image|container|volume|builder prune`; `Docker.raw` shown with its allocated size, not logical size).
+### AI models and Docker (v1; tier 2, but Docker volumes and containers tier 3)
+Ollama (`ollama list` → `ollama rm`), Hugging Face (the whole `~/.cache/huggingface/hub`, Trash: models share files in it), Docker (`docker system df` → `docker image|container|volume rm` for exactly the reviewed items, `docker builder prune` for the build cache; `Docker.raw` shown with its allocated size, not logical size).
 
 ### Apps and leftovers (tier 4)
 - Apps in `/Applications` and `~/Applications`. Bundle ID read from `Info.plist`.

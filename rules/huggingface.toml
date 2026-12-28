@@ -1,0 +1,13 @@
+# The whole folder, not one model at a time: newer versions keep the big files in `hub/blobs`,
+# shared between models, so one model's folder can hold almost nothing. Never `~/.cache/huggingface`
+# itself: the login token is in it.
+[[rule]]
+id       = "huggingface.hub"
+name     = "Hugging Face downloads"
+category = "caches"
+tier     = 2
+paths    = ["~/.cache/huggingface/hub"]
+method   = "trash"
+explain  = "AI models and datasets that Python tools downloaded from Hugging Face, all in one folder."
+rebuild  = "They download again when a project needs them. Models that were since taken down, or that you lost access to, can't be."
+docs     = "https://huggingface.co/docs/huggingface_hub/guides/manage-cache"
