@@ -64,10 +64,10 @@ A free, open-source Mac app (Windows later) that shows you what is using your di
 - **Menu bar and reminders**: free-space indicator; optional reminder when free space drops below a threshold. Off by default.
   - The reminder is a macOS notification, sent once per drop below 10, 20 (default), 50 or 100 GB, and again only after space has recovered. Both work only while Tidemark is open; its window can be closed.
   - Menu bar popover (no full app window needed) lists the top RAM users with the same explanation and stop actions as the main app. Every stop asks for confirmation.
-- Incremental rescans using FSEvents.
 
 ### Later
 - Windows version (Decided: after the Mac MVP).
+- Incremental rescans using FSEvents (moved from v1: full rescans already meet the target in section 6).
 - Scheduled scans (never scheduled deletion).
 - CLI (`tidemark scan`, `tidemark clean --dry-run`) on top of the same core.
 - Scan history and "what grew since last time".

@@ -4,9 +4,17 @@
 
 Tidemark is a free, open-source Mac app that shows you what is using your disk with interactive maps, explains every item in plain language, and helps you remove what you no longer need, without guessing and without surprises.
 
-> **Status: getting ready for the first release (0.1).** Until it is out, you can [build it from source](CONTRIBUTING.md). Follow the [roadmap](docs/roadmap.md) or help shape it in Issues.
+> **Status: early, but ready to use.** [Install it](#installing), follow the [roadmap](docs/roadmap.md), or help shape it in Issues.
 
 A *tidemark* is the line high water leaves behind. Tidemark shows you how high your disk has filled, and what is in it.
+
+![The disk map: a sunburst of the whole disk beside a list of categories and their sizes](docs/images/sunburst.webp)
+
+| Treemap | Clean Up |
+| --- | --- |
+| ![The same disk as a treemap](docs/images/treemap.webp) | ![The Clean Up list: what each item is, its size and how it comes back](docs/images/clean-up.webp) |
+
+*Screenshots show a made-up disk.*
 
 ---
 
@@ -19,19 +27,22 @@ Most Mac cleaners either show you a pretty map and leave you to guess what is sa
 - **The Trash comes first.** Files go to the Trash, and every action is recorded in a history you can undo from.
 - **The numbers are honest.** Sizes account for APFS clones, hard links, iCloud files and snapshots, and the app explains why Finder, Storage settings and Tidemark may disagree.
 - **It knows developer tools.** It understands Xcode, simulators, Android, Node, Python, Homebrew, Docker and AI models, and uses each tool's own clean command where one exists.
-- **The rules are open.** Every cleanup rule will be a small, readable file in the `rules/` folder that anyone can review or improve.
+- **The rules are open.** Every cleanup rule is a small, readable file in the `rules/` folder that anyone can review or improve.
 - **No telemetry. No subscription. No scare tactics.**
 
-## Planned features
+## Features
 
-**First release (MVP)**
 - Interactive treemap and sunburst of your whole disk, plus a category breakdown
 - Safe cleanup of caches and rebuildable developer data, grouped by risk
 - App uninstaller that also removes the app's leftover files (matched by exact bundle ID only)
 - Large, old and duplicate file finder
+- iPhone and iPad backups, Mail's downloaded attachments, and a look at what Messages keeps
+- Docker, Ollama and Hugging Face cleanup
+- What is using memory right now, with safe ways to quit it
+- Free space in the menu bar, with an optional low-space reminder
 - History with undo
 
-**Next (v1)**: memory and background usage, iOS backups and Mail/Messages attachments, Docker and AI models, a menu bar indicator. Windows support comes after the Mac release.
+A Windows version is planned.
 
 See [docs/spec.md](docs/spec.md) for the full feature list and safety model.
 

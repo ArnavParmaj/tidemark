@@ -50,8 +50,8 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] End-to-end Sparkle update between two self-signed builds; App Translocation detection
 - [x] Homebrew tap `homebrew-tidemark`
 - [x] README install guide; first-run help in the README, the Homebrew tap and each release's notes (the in-app welcome covers the rest; see design.md)
-- [ ] README screenshots
-- [ ] Usability test with 3 beginners and 3 developers (spec §6 success criteria)
+- [x] README screenshots
+- [ ] Usability test with 3 beginners and 3 developers (spec §6 success criteria; script in [usability-test.md](usability-test.md))
 
 ## v1 (after 0.1)
 - [x] Memory and background usage (simulators, Docker VM, Ollama); graceful quit by default, force quit only for apps that do not quit
@@ -59,10 +59,10 @@ Exit: a short write-up per spike in `docs/spikes/`; adjust the architecture wher
 - [x] Mail and Messages attachments (FDA; Messages is look-only)
 - [x] Docker and AI models (Ollama, Hugging Face)
 - [x] Menu bar indicator with popover (top RAM users, stop actions) and optional low-space reminder
-- [ ] Incremental rescans with FSEvents
 
 ## Later
 - [ ] Windows app (WinUI 3) on the same Rust core; Windows research (NTFS, MFT scanning, Recycle Bin)
+- [ ] Incremental rescans with FSEvents (moved from v1: a full warm rescan took 9.5 s in spike 1, against a 30 s target)
 - [ ] Public CLI
 - [ ] Scan history ("what grew since last time")
 - [ ] Localization
